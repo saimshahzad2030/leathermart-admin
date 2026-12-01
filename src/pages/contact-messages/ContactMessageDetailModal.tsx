@@ -153,7 +153,7 @@ export const ContactMessageDetailModal: React.FC<ContactMessageDetailModalProps>
           <div className="md:col-span-2 space-y-2">
             <label className="text-xs font-bold text-primary uppercase font-mono tracking-wider flex items-center gap-1.5">
               <FileEdit className="w-3.5 h-3.5 text-amber-500" />
-              Internal Atelier Notes
+              Internal Staff Notes
             </label>
             <Textarea
               value={adminNotes}

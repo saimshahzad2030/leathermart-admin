@@ -256,7 +256,7 @@ export const MediaLibrary: React.FC = () => {
         onClose={() => setDeleteTarget(null)}
         onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
         title="Remove Media Asset"
-        message={`Permanently remove "${deleteTarget?.originalName}" from atelier cloud storage and disk?`}
+        message={`Permanently remove "${deleteTarget?.originalName}" from cloud storage and disk?`}
         confirmText="Delete Asset"
         isLoading={deleteMutation.isPending}
       />

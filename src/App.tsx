@@ -20,12 +20,11 @@ import { CategoriesList } from '@/pages/categories/CategoriesList';
 import { CommissionList } from '@/pages/commissions/CommissionList';
 import { ContactMessagesList } from '@/pages/contact-messages/ContactMessagesList';
 import { BespokeStudioOptions } from '@/pages/bespoke-studio/BespokeStudioOptions';
-import { CmsSectionsList } from '@/pages/cms/CmsSectionsList';
 import { TestimonialsList } from '@/pages/cms/TestimonialsList';
-import { SocialLooksList } from '@/pages/cms/SocialLooksList';
-import { SubscribersList } from '@/pages/subscribers/SubscribersList';
 import { MediaLibrary } from '@/pages/media/MediaLibrary';
-import { NavigationManagement } from '@/pages/navigation/NavigationManagement';
+import { OrdersList } from '@/pages/orders/OrdersList';
+import { OrderDetail } from '@/pages/orders/OrderDetail';
+import { PaymentsList } from '@/pages/payments/PaymentsList';
 import { SettingsPage } from '@/pages/settings/SettingsPage';
 import { UsersList } from '@/pages/users/UsersList';
 import { ProfilePage } from '@/pages/profile/ProfilePage';
@@ -46,6 +45,9 @@ export const App: React.FC = () => {
                 <Route element={<ProtectedRoute />}>
                   <Route element={<AdminLayout />}>
                     <Route path="/" element={<Dashboard />} />
+                    <Route path="/orders" element={<OrdersList />} />
+                    <Route path="/orders/:id" element={<OrderDetail />} />
+                    <Route path="/payments" element={<PaymentsList />} />
                     <Route path="/products" element={<ProductList />} />
                     <Route path="/products/new" element={<ProductForm />} />
                     <Route path="/products/edit/:id" element={<ProductForm />} />
@@ -54,12 +56,8 @@ export const App: React.FC = () => {
                     <Route path="/contact-messages" element={<ContactMessagesList />} />
                     <Route path="/commissions" element={<CommissionList />} />
                     <Route path="/bespoke-studio" element={<BespokeStudioOptions />} />
-                    <Route path="/cms" element={<CmsSectionsList />} />
                     <Route path="/testimonials" element={<TestimonialsList />} />
-                    <Route path="/social-looks" element={<SocialLooksList />} />
-                    <Route path="/subscribers" element={<SubscribersList />} />
                     <Route path="/media" element={<MediaLibrary />} />
-                    <Route path="/navigation" element={<NavigationManagement />} />
                     <Route path="/settings" element={<SettingsPage />} />
                     <Route path="/profile" element={<ProfilePage />} />
 

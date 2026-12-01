@@ -228,23 +228,6 @@ export interface Collection {
 }
 
 // CMS & Content
-export interface CmsSection {
-  id: string;
-  _id?: string;
-  sectionKey: string;
-  title?: string;
-  subtitle?: string;
-  eyebrow?: string;
-  body?: any;
-  primaryCta?: { label: string; href: string };
-  secondaryCta?: { label: string; href: string };
-  mediaUrl?: string;
-  secondaryMediaUrl?: string;
-  extraPayload?: Record<string, any>;
-  isVisible: boolean;
-  sortOrder: number;
-}
-
 export interface Testimonial {
   id: string;
   _id?: string;
@@ -254,18 +237,6 @@ export interface Testimonial {
   country: string;
   verifiedGarment: string;
   rating: number;
-  sortOrder: number;
-  isPublished: boolean;
-  createdAt?: string;
-}
-
-export interface SocialLook {
-  id: string;
-  _id?: string;
-  imageUrl: string;
-  caption: string;
-  tag: string;
-  instagramUrl?: string | null;
   sortOrder: number;
   isPublished: boolean;
   createdAt?: string;
@@ -495,48 +466,6 @@ export interface DepartmentNavData {
   [key: string]: any;
 }
 
-export interface NavigationSectionCMS {
-  id: string;
-  menuId: string;
-  name: string;
-  slug: string;
-  description?: string | null;
-  sortOrder: number;
-  isActive: boolean;
-  isDraft: boolean;
-  items: NavigationItem[];
-}
-
-export interface NavigationFeatureCMS {
-  id: string;
-  menuId: string;
-  title: string;
-  description?: string | null;
-  imageUrl: string;
-  ctaText?: string | null;
-  ctaTextKey?: string | null;
-  ctaUrl: string;
-  badge?: string | null;
-  sortOrder: number;
-  isActive: boolean;
-  isDraft: boolean;
-}
-
-export interface NavigationMenuCMS {
-  id: string;
-  name: string;
-  department: string;
-  slug: string;
-  menuKey?: string;
-  description?: string | null;
-  isActive: boolean;
-  isDraft: boolean;
-  sortOrder: number;
-  payload?: any;
-  sections?: NavigationSectionCMS[];
-  features?: NavigationFeatureCMS[];
-}
-
 export type MegaMenuPayload = DepartmentNavData;
 
 // System Health
@@ -574,3 +503,167 @@ export interface ContactQueryParams {
   startDate?: string;
   endDate?: string;
 }
+
+// ==========================================
+// Orders & Payments Management
+// ==========================================
+
+export type OrderStatus =
+  | 'PENDING'
+  | 'CONFIRMED'
+  | 'PROCESSING'
+  | 'SHIPPED'
+  | 'DELIVERED'
+  | 'CANCELLED'
+  | 'REFUNDED';
+
+export type PaymentStatus =
+  | 'PENDING'
+  | 'APPROVED'
+  | 'PAID'
+  | 'FAILED'
+  | 'CANCELLED'
+  | 'REFUND_PENDING'
+  | 'PARTIALLY_REFUNDED'
+  | 'REFUNDED';
+
+export interface OrderShippingAddress {
+  firstName: string;
+  lastName: string;
+  street: string;
+  apartment?: string | null;
+  city: string;
+  state?: string | null;
+  postalCode: string;
+  country: string;
+  countryCode?: string | null;
+}
+
+export interface OrderItem {
+  id: string;
+  orderId: string;
+  productId?: string | null;
+  variantId?: string | null;
+  productName: string;
+  productSlug?: string | null;
+  sku?: string | null;
+  size?: string | null;
+  color?: string | null;
+  colorHex?: string | null;
+  productImage?: string | null;
+  quantity: number;
+  unitPrice: number | string;
+  totalPrice: number | string;
+  createdAt?: string;
+}
+
+export interface PaymentRecord {
+  id: string;
+  orderId: string;
+  provider: string;
+  providerOrderId?: string | null;
+  providerCaptureId?: string | null;
+  amount: number | string;
+  currency: string;
+  paymentStatus: PaymentStatus;
+  paymentMethod?: string | null;
+  failureReason?: string | null;
+  rawProviderResponse?: any;
+  paidAt?: string | null;
+  createdAt: string;
+  updatedAt?: string;
+  orderNumber?: string;
+  customerName?: string;
+  customerEmail?: string;
+}
+
+export interface OrderStatusHistory {
+  id: string;
+  orderId: string;
+  previousStatus?: OrderStatus | null;
+  newStatus: OrderStatus;
+  changedBy?: string | null;
+  note?: string | null;
+  createdAt: string;
+}
+
+export interface OrderInventoryReservation {
+  id: string;
+  orderId: string;
+  productId?: string | null;
+  variantId?: string | null;
+  quantity: number;
+  status: string;
+  expiresAt: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface Order {
+  id: string;
+  orderNumber: string;
+  customerEmail: string;
+  customerName: string;
+  customerPhone?: string | null;
+  market: string;
+  currency: string;
+  subtotal: number | string;
+  shippingAmount: number | string;
+  taxAmount: number | string;
+  discountAmount: number | string;
+  totalAmount: number | string;
+  orderStatus: OrderStatus;
+  paymentStatus: PaymentStatus;
+  shippingAddress: OrderShippingAddress;
+  billingAddress?: OrderShippingAddress | null;
+  customerNotes?: string | null;
+  isArchived: boolean;
+  confirmedAt?: string | null;
+  completedAt?: string | null;
+  cancelledAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  requiresManualReview?: boolean;
+  manualReviewReason?: string | null;
+  items: OrderItem[];
+  payments: PaymentRecord[];
+  statusHistory?: OrderStatusHistory[];
+  reservations?: OrderInventoryReservation[];
+}
+
+export interface OrderQueryParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  orderStatus?: string;
+  paymentStatus?: string;
+  market?: string;
+  requiresAttention?: boolean | string;
+  paymentMethod?: string;
+  currency?: string;
+  startDate?: string;
+  endDate?: string;
+}
+
+export interface OrderListResult {
+  orders: Order[];
+  pagination: Pagination;
+}
+
+export interface PaymentQueryParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  paymentStatus?: string;
+  provider?: string;
+  currency?: string;
+  orderNumber?: string;
+  startDate?: string;
+  endDate?: string;
+}
+
+export interface PaymentListResult {
+  payments: PaymentRecord[];
+  pagination: Pagination;
+}
+
