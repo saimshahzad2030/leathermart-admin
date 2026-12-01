@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ordersApi } from '@/lib/api/orders';
+import { inventoryApi, RestockOrderItemPayload } from '@/lib/api/inventory';
 import { OrderStatus } from '@/types';
 import { OrderStatusBadge, PaymentStatusBadge, Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
@@ -54,6 +55,10 @@ export const OrderDetail: React.FC = () => {
   const [selectedStatus, setSelectedStatus] = useState<OrderStatus | ''>('');
   const [statusNote, setStatusNote] = useState('');
   const [confirmStatusChange, setConfirmStatusChange] = useState<OrderStatus | null>(null);
+  const [restockModalOpen, setRestockModalOpen] = useState(false);
+  const [restockNote, setRestockNote] = useState('');
+  const [partialReturnQty, setPartialReturnQty] = useState<Record<string, number>>({});
+  const [restockFormError, setRestockFormError] = useState<string | null>(null);
 
   const { data: order, isLoading, isError, error, refetch, isFetching } = useQuery({
     queryKey: ['admin-order', id],
@@ -87,6 +92,101 @@ export const OrderDetail: React.FC = () => {
       toast.error(parsed.message, 'Update Failed');
     },
   });
+
+  const { data: orderMovements = [] } = useQuery({
+    queryKey: ['admin-order-movements', id],
+    queryFn: () => inventoryApi.getMovements({ orderId: id!, limit: 20 }),
+    enabled: Boolean(id && isSuperAdmin && order),
+  });
+
+  // Manual Restock Mutation (SUPER_ADMIN ONLY)
+  const restockMutation = useMutation({
+    mutationFn: ({ note, items }: { note: string; items?: RestockOrderItemPayload[] }) =>
+      inventoryApi.restockOrder(id!, note, items),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['admin-order', id] });
+      queryClient.invalidateQueries({ queryKey: ['admin-order-movements', id] });
+      queryClient.invalidateQueries({ queryKey: ['admin-inventory-overview'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-inventory-movements'] });
+      toast.success(
+        `Restocked ${res?.restockedItems ?? 0} item(s) for order ${order?.orderNumber}.`,
+        'Inventory Restocked'
+      );
+      setRestockModalOpen(false);
+      setRestockNote('');
+      setPartialReturnQty({});
+      setRestockFormError(null);
+    },
+    onError: (err: any) => {
+      const parsed = parseApiError(err, 'Unable to restock order inventory.');
+      setRestockFormError(parsed.message);
+      toast.error(parsed.message, 'Restock Failed');
+    },
+  });
+
+  const normalizedOrderStatus = String(order?.orderStatus || '').toUpperCase();
+  const normalizedPaymentStatus = String(order?.paymentStatus || '').toUpperCase();
+  const alreadyRestocked = orderMovements.some((m) => m.type === 'ORDER_REFUND_RESTOCK');
+  const isPartialRefund = normalizedPaymentStatus === 'PARTIALLY_REFUNDED';
+
+  const canManualRestock =
+    isSuperAdmin &&
+    Boolean(order) &&
+    !alreadyRestocked &&
+    ['CANCELLED', 'REFUNDED'].includes(normalizedOrderStatus) &&
+    ['PAID', 'REFUNDED', 'PARTIALLY_REFUNDED'].includes(normalizedPaymentStatus);
+
+  const handleOpenRestockModal = () => {
+    if (!order || !canManualRestock) return;
+    setRestockNote('');
+    setRestockFormError(null);
+    if (isPartialRefund) {
+      const initialMap: Record<string, number> = {};
+      (order.items || []).forEach((item: any) => {
+        if (item.productId) {
+          const key = `${item.productId}::${item.variantId || ''}`;
+          initialMap[key] = 0;
+        }
+      });
+      setPartialReturnQty(initialMap);
+    }
+    setRestockModalOpen(true);
+  };
+
+  const handleConfirmRestock = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!order || !canManualRestock) return;
+    setRestockFormError(null);
+
+    const note =
+      restockNote.trim() ||
+      (isPartialRefund
+        ? `Partial-refund manual restock for order ${order.orderNumber}.`
+        : `Manual Super Admin restock for ${normalizedOrderStatus} order ${order.orderNumber}.`);
+
+    if (isPartialRefund) {
+      const selectedItems: RestockOrderItemPayload[] = [];
+      for (const [key, qty] of Object.entries(partialReturnQty)) {
+        const cleanQty = Math.floor(Number(qty) || 0);
+        if (cleanQty > 0) {
+          const [productId, variantIdRaw] = key.split('::');
+          selectedItems.push({
+            productId,
+            variantId: variantIdRaw || null,
+            quantity: cleanQty,
+          });
+        }
+      }
+      if (selectedItems.length === 0) {
+        setRestockFormError('Specify at least 1 returned item quantity to restock.');
+        return;
+      }
+      restockMutation.mutate({ note, items: selectedItems });
+      return;
+    }
+
+    restockMutation.mutate({ note });
+  };
 
   const handleOpenStatusModal = () => {
     if (!order) return;
@@ -182,14 +282,29 @@ export const OrderDetail: React.FC = () => {
           />
 
           {isSuperAdmin ? (
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={handleOpenStatusModal}
-              leftIcon={<Edit className="w-4 h-4" />}
-            >
-              Update Status
-            </Button>
+            <>
+              {alreadyRestocked && (
+                <Badge variant="emerald">Inventory Restocked</Badge>
+              )}
+              {canManualRestock && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleOpenRestockModal}
+                  disabled={restockMutation.isPending}
+                >
+                  {isPartialRefund ? 'Restock Returned Items' : 'Restock Items'}
+                </Button>
+              )}
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={handleOpenStatusModal}
+                leftIcon={<Edit className="w-4 h-4" />}
+              >
+                Update Status
+              </Button>
+            </>
           ) : (
             <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-subtle border border-theme text-[11px] text-muted">
               <Lock className="w-3.5 h-3.5 text-zinc-400" />
@@ -724,6 +839,112 @@ export const OrderDetail: React.FC = () => {
           confirmText={`Yes, Set as ${confirmStatusChange}`}
           isDestructive={confirmStatusChange === 'CANCELLED'}
         />
+      )}
+
+      {/* Manual Restock Modal (SUPER_ADMIN ONLY) */}
+      {isSuperAdmin && restockModalOpen && (
+        <Modal
+          isOpen={restockModalOpen}
+          onClose={() => setRestockModalOpen(false)}
+          title={isPartialRefund ? 'Restock Returned Items (Partial Refund)' : 'Restock Order Inventory'}
+          subtitle={`Order ${order.orderNumber} (${normalizedOrderStatus} / ${normalizedPaymentStatus})`}
+          maxWidth="md"
+        >
+          <form onSubmit={handleConfirmRestock} className="space-y-4">
+            {isPartialRefund ? (
+              <>
+                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-400">
+                  <strong>Partial Refund Safeguard:</strong> Only enter quantities for items physically returned and inspected. Unreturned items remain at 0 and will not be restocked.
+                </div>
+
+                <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+                  {(order.items || [])
+                    .filter((item: any) => Boolean(item.productId))
+                    .map((item: any) => {
+                      const key = `${item.productId}::${item.variantId || ''}`;
+                      const maxQty = Math.max(1, Number(item.quantity) || 1);
+                      const val = partialReturnQty[key] ?? 0;
+                      return (
+                        <div
+                          key={item.id || key}
+                          className="p-3 rounded-xl bg-surface-subtle border border-theme flex items-center justify-between gap-3"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-primary truncate">
+                              {item.productName || item.name}
+                            </div>
+                            <div className="text-[11px] text-muted">
+                              {[item.size, item.color].filter(Boolean).join(' / ') || 'Standard'} · Ordered: {maxQty}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <label className="text-[11px] text-muted">Return Qty:</label>
+                            <input
+                              type="number"
+                              min={0}
+                              max={maxQty}
+                              step={1}
+                              value={val}
+                              onChange={(e) => {
+                                const parsed = Math.max(0, Math.min(maxQty, Math.floor(Number(e.target.value) || 0)));
+                                setPartialReturnQty((prev) => ({ ...prev, [key]: parsed }));
+                                setRestockFormError(null);
+                              }}
+                              className="w-16 px-2 py-1 rounded-lg bg-surface border border-theme text-xs font-mono text-primary text-center"
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              </>
+            ) : (
+              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-400">
+                This will atomically return consumed quantities for order <strong>{order.orderNumber}</strong> back into physical stock and record immutable <code>ORDER_REFUND_RESTOCK</code> movements. An order can only be restocked once.
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-semibold text-primary uppercase tracking-wider mb-1.5">
+                Restock Audit Note
+              </label>
+              <Textarea
+                value={restockNote}
+                onChange={(e) => setRestockNote(e.target.value)}
+                placeholder="e.g. Returned garments inspected and verified in Milan atelier."
+                rows={3}
+                className="text-xs"
+              />
+            </div>
+
+            {restockFormError && (
+              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-400">
+                {restockFormError}
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-theme">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setRestockModalOpen(false)}
+                disabled={restockMutation.isPending}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                size="sm"
+                isLoading={restockMutation.isPending}
+                disabled={restockMutation.isPending}
+              >
+                Confirm Restock
+              </Button>
+            </div>
+          </form>
+        </Modal>
       )}
     </div>
   );

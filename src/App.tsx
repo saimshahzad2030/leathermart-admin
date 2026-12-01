@@ -25,6 +25,7 @@ import { MediaLibrary } from '@/pages/media/MediaLibrary';
 import { OrdersList } from '@/pages/orders/OrdersList';
 import { OrderDetail } from '@/pages/orders/OrderDetail';
 import { PaymentsList } from '@/pages/payments/PaymentsList';
+import { InventoryManagement } from '@/pages/inventory/InventoryManagement';
 import { SettingsPage } from '@/pages/settings/SettingsPage';
 import { UsersList } from '@/pages/users/UsersList';
 import { ProfilePage } from '@/pages/profile/ProfilePage';
@@ -60,6 +61,11 @@ export const App: React.FC = () => {
                     <Route path="/media" element={<MediaLibrary />} />
                     <Route path="/settings" element={<SettingsPage />} />
                     <Route path="/profile" element={<ProfilePage />} />
+
+                    {/* Role-Gated: Inventory (Super Admin edit; Store Manager & Content Editor view-only) */}
+                    <Route element={<RoleRoute allowedRoles={['super_admin', 'store_manager', 'content_editor']} />}>
+                      <Route path="/inventory" element={<InventoryManagement />} />
+                    </Route>
 
                     {/* Role-Gated: Super Admin Only */}
                     <Route element={<RoleRoute allowedRoles={['super_admin']} />}>
