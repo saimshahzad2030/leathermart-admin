@@ -415,6 +415,12 @@ export interface SiteSetting {
   shipping: {
     freeShippingThreshold: number;
     standardShippingCost: number;
+    freeShippingThresholdPkr?: number;
+    standardShippingCostPkr?: number;
+    pkr?: {
+      freeShippingThreshold: number;
+      standardShippingCost: number;
+    };
     countries: Array<{
       code: string;
       name: string;

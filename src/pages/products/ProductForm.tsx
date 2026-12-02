@@ -26,6 +26,7 @@ import {
   generateMissingVariants,
   validateProductVariants,
 } from '@/lib/variants';
+import { validateRegionalPricingErrors } from '@/lib/productPricing';
 import {
   ArrowLeft,
   Save,
@@ -446,19 +447,15 @@ export const ProductForm: React.FC = () => {
       newErrors.variants = variantError;
     }
 
-    // Pricing validation (Global EUR required)
-    if (!priceGlobal || Number(priceGlobal) <= 0) {
-      newErrors.priceGlobal = 'Global market price in EUR is required and must be greater than zero';
-    }
-    if (salePriceGlobal && Number(salePriceGlobal) >= Number(priceGlobal)) {
-      newErrors.salePriceGlobal = 'Sale price must be strictly lower than regular price';
-    }
-    if (pricePK && Number(pricePK) < 0) {
-      newErrors.pricePK = 'Pakistan price must be a non-negative amount in PKR';
-    }
-    if (priceIT && Number(priceIT) < 0) {
-      newErrors.priceIT = 'Italy price must be a non-negative amount in EUR';
-    }
+    // Pricing validation (Global EUR required, Pakistan PKR sale price < regular price)
+    const pricingErrors = validateRegionalPricingErrors({
+      priceGlobal,
+      salePriceGlobal,
+      pricePK,
+      salePricePK,
+      priceIT,
+    });
+    Object.assign(newErrors, pricingErrors);
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -1215,14 +1212,17 @@ export const ProductForm: React.FC = () => {
                     className="font-mono text-xs"
                   />
                 </FormField>
-                <FormField label="Sale Price (Rs. PKR, Optional)">
+                <FormField label="Sale Price (Rs. PKR, Optional)" error={errors.salePricePK}>
                   <Input
                     type="number"
                     min={0}
-                    step="1"
+                    step="0.01"
                     placeholder="Optional sale price"
                     value={salePricePK}
-                    onChange={(e) => setSalePricePK(e.target.value)}
+                    onChange={(e) => {
+                      setSalePricePK(e.target.value);
+                      clearError('salePricePK');
+                    }}
                     className="font-mono text-xs"
                   />
                 </FormField>
