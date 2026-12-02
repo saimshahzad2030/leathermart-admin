@@ -22,6 +22,11 @@ import { ManagePoliciesModal } from '@/components/modals/ManagePoliciesModal';
 import { useToast } from '@/context/ToastContext';
 import { parseApiError, clearFieldError, getFieldError } from '@/lib/apiErrors';
 import {
+  buildVariantSku,
+  generateMissingVariants,
+  validateProductVariants,
+} from '@/lib/variants';
+import {
   ArrowLeft,
   Save,
   Plus,
@@ -127,17 +132,8 @@ export const ProductForm: React.FC = () => {
   // Images
   const [images, setImages] = useState<ProductImage[]>([]);
 
-  // Variant & Inventory Matrix (inStock boolean)
-  const [variants, setVariants] = useState<ProductVariant[]>([
-    {
-      sku: '',
-      size: '48 (EU M)',
-      color: 'Obsidian Black',
-      colorHex: '#11100F',
-      inStock: true,
-      priceOverride: null,
-    },
-  ]);
+  // Variant & Inventory Matrix (populated explicitly from existing product or Generate Variants)
+  const [variants, setVariants] = useState<ProductVariant[]>([]);
 
   // Validation Errors
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -230,19 +226,13 @@ export const ProductForm: React.FC = () => {
             color: v.color,
             colorHex: v.colorHex || '#11100F',
             inStock: v.inStock !== undefined ? Boolean(v.inStock) : (Number(v.stock) > 0),
+            stockQuantity: v.stockQuantity ?? null,
             priceOverride: v.priceOverride ?? null,
           }))
         );
       }
     }
   }, [existingProduct]);
-
-  // Auto-generate SKU for new single variant if empty
-  useEffect(() => {
-    if (!isEdit && sku && variants.length === 1 && !variants[0].sku) {
-      setVariants([{ ...variants[0], sku: `${sku}-48-BLK` }]);
-    }
-  }, [sku, isEdit]);
 
   // Mutations
   const handleMutationError = (err: any, fallbackMessage: string) => {
@@ -333,35 +323,78 @@ export const ProductForm: React.FC = () => {
   };
 
   // Variant row helpers
+  const generateVariantsFromSelection = () => {
+    if (selectedSizes.length === 0 || selectedColors.length === 0) {
+      toast.error('Select at least one size and one color before generating variants.');
+      return;
+    }
+    clearError('variants');
+
+    const { variants: nextVariants, addedCount } = generateMissingVariants({
+      baseSku: sku,
+      selectedSizes,
+      selectedColors,
+      existingVariants: variants,
+      availableColorsList,
+    });
+
+    setVariants(nextVariants);
+    if (addedCount > 0) {
+      toast.success(
+        `Generated ${addedCount} out-of-stock variant(s) while preserving existing variants. Enable stock explicitly where available.`
+      );
+    } else {
+      toast.info('All selected size and color combinations already have variants.');
+    }
+  };
+
   const addVariant = () => {
-    const defaultSize = selectedSizes[0] || '48 (EU M)';
-    const defaultColor = selectedColors[0] || 'Obsidian Black';
+    const defaultSize = selectedSizes[0] || availableSizesList[0]?.name || '';
+    const defaultColor = selectedColors[0] || availableColorsList[0]?.name || '';
+    if (!defaultSize || !defaultColor) {
+      toast.error('Select at least one size and one color before adding a variant.');
+      return;
+    }
+    clearError('variants');
     const foundColorObj = availableColorsList.find((c) => c.name === defaultColor);
+    const usedSkus = new Set(variants.map((v) => v.sku.trim().toUpperCase()).filter(Boolean));
 
     setVariants([
       ...variants,
       {
-        sku: `${sku || 'AVM'}-${variants.length + 1}`.toUpperCase(),
+        sku: buildVariantSku(sku, defaultSize, defaultColor, usedSkus),
         size: defaultSize,
         color: defaultColor,
         colorHex: foundColorObj?.hex || '#11100F',
-        inStock: true,
+        inStock: false,
+        stockQuantity: null,
         priceOverride: null,
       },
     ]);
   };
 
   const updateVariant = (index: number, field: keyof ProductVariant, value: any) => {
+    clearError('variants');
     const copy = [...variants];
     copy[index] = { ...copy[index], [field]: value };
     setVariants(copy);
   };
 
   const removeVariant = (index: number) => {
-    if (variants.length <= 1) {
-      toast.error('Every product must have at least one variant configuration');
+    const isVariantlessProduct =
+      isEdit && (!existingProduct?.variants || existingProduct.variants.length === 0);
+    if (variants.length <= 1 && !isVariantlessProduct) {
+      toast.error('Every product with variants must have at least one variant configuration');
       return;
     }
+    const target = variants[index];
+    if (target?.id && typeof window !== 'undefined') {
+      const confirmed = window.confirm(
+        `Remove existing variant "${target.sku}" (${target.size} / ${target.color})?`
+      );
+      if (!confirmed) return;
+    }
+    clearError('variants');
     setVariants(variants.filter((_, i) => i !== index));
   };
 
@@ -401,6 +434,16 @@ export const ProductForm: React.FC = () => {
     // Mandatory Colors validation
     if (selectedColors.length === 0) {
       newErrors.colors = 'Every product must have at least one available color selected';
+    }
+
+    // Variant Matrix Consistency Validation (supports partial matrices & legacy variants)
+    const allowEmptyVariants =
+      isEdit && (!existingProduct?.variants || existingProduct.variants.length === 0);
+    const variantError = validateProductVariants(variants, selectedSizes, selectedColors, {
+      allowEmpty: allowEmptyVariants,
+    });
+    if (variantError) {
+      newErrors.variants = variantError;
     }
 
     // Pricing validation (Global EUR required)
@@ -495,8 +538,9 @@ export const ProductForm: React.FC = () => {
       specifications: specifications.filter((s) => s.trim().length > 0),
       careInstructions: careInstructions.filter((c) => c.trim().length > 0),
       images,
-      variants: variants.map((v, i) => ({
-        sku: v.sku || `${sku}-${v.size}-${v.color}`.toUpperCase().replace(/\s+/g, '-'),
+      variants: variants.map((v) => ({
+        ...(v.id ? { id: v.id } : {}),
+        sku: v.sku.trim() || buildVariantSku(sku, v.size, v.color),
         size: v.size,
         color: v.color,
         colorHex: v.colorHex || '#11100F',
@@ -839,111 +883,128 @@ export const ProductForm: React.FC = () => {
               </div>
             </div>
 
-            {/* Section 4: Variant Availability Matrix (inStock Boolean) */}
-            {/* <div className="p-6 rounded-2xl bg-surface border border-theme shadow-xs space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-theme">
+            {/* Section 4: Purchasable Variant Matrix */}
+            <div className="p-6 rounded-2xl bg-surface border border-theme shadow-xs space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-theme">
                 <div className="flex items-center gap-2">
                   <Layers className="w-4 h-4 text-amber-500" />
                   <div>
                     <h2 className="text-sm font-bold font-serif-luxury text-primary uppercase tracking-wide">
-                      4. Purchasable Variant Inventory
+                      4. Purchasable Variants ({variants.length})
                     </h2>
                     <p className="text-[11px] text-muted">
-                      Boolean availability status is the single source of truth. No stock quantities.
+                      Each purchasable size and color combination requires an explicit variant SKU. Existing IDs and stock are preserved.
                     </p>
                   </div>
                 </div>
-                <Button type="button" variant="outline" size="sm" onClick={addVariant} leftIcon={<Plus className="w-3.5 h-3.5" />}>
-                  Add Variant Row
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Button type="button" variant="primary" size="sm" onClick={generateVariantsFromSelection}>
+                    Generate Variants
+                  </Button>
+                  <Button type="button" variant="outline" size="sm" onClick={addVariant} leftIcon={<Plus className="w-3.5 h-3.5" />}>
+                    Add Variant Row
+                  </Button>
+                </div>
               </div>
 
-              <div className="space-y-3">
-                {variants.map((v, i) => (
-                  <div
-                    key={i}
-                    className="p-3.5 rounded-xl border border-theme bg-surface-subtle/40 flex flex-col sm:flex-row items-start sm:items-center gap-3"
-                  >
-                    <div className="w-full sm:w-36">
-                      <label className="text-[10px] uppercase font-bold text-muted">Variant SKU</label>
-                      <Input
-                        placeholder="Variant SKU"
-                        value={v.sku}
-                        onChange={(e) => updateVariant(i, 'sku', e.target.value)}
-                        className="text-xs h-9 font-mono"
-                      />
-                    </div>
+              {errors.variants && (
+                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-400">
+                  {errors.variants}
+                </div>
+              )}
 
-                    <div className="w-full sm:w-32">
-                      <label className="text-[10px] uppercase font-bold text-muted">Size</label>
-                      <select
-                        value={v.size}
-                        onChange={(e) => updateVariant(i, 'size', e.target.value)}
-                        className="w-full bg-surface border border-theme rounded-xl px-2.5 py-1.5 text-xs text-primary focus:outline-none focus:ring-1 focus:ring-amber-500 h-9"
-                      >
-                        {selectedSizes.length > 0 ? (
-                          selectedSizes.map((s) => (
-                            <option key={s} value={s}>{s}</option>
-                          ))
-                        ) : (
-                          <option value={v.size}>{v.size}</option>
-                        )}
-                      </select>
-                    </div>
-
-                    <div className="w-full sm:w-40">
-                      <label className="text-[10px] uppercase font-bold text-muted">Color</label>
-                      <select
-                        value={v.color}
-                        onChange={(e) => {
-                          const chosenColor = e.target.value;
-                          const found = availableColorsList.find((c) => c.name === chosenColor);
-                          updateVariant(i, 'color', chosenColor);
-                          if (found) updateVariant(i, 'colorHex', found.hex);
-                        }}
-                        className="w-full bg-surface border border-theme rounded-xl px-2.5 py-1.5 text-xs text-primary focus:outline-none focus:ring-1 focus:ring-amber-500 h-9"
-                      >
-                        {selectedColors.length > 0 ? (
-                          selectedColors.map((c) => (
-                            <option key={c} value={c}>{c}</option>
-                          ))
-                        ) : (
-                          <option value={v.color}>{v.color}</option>
-                        )}
-                      </select>
-                    </div>
-
-                     <div className="w-full sm:w-36 flex flex-col justify-center">
-                      <label className="text-[10px] uppercase font-bold text-muted mb-1">Availability</label>
-                      <div className="flex items-center gap-2 h-9">
-                        <Switch
-                          checked={v.inStock}
-                          onChange={(val) => updateVariant(i, 'inStock', val)}
+              {variants.length === 0 ? (
+                <div className="p-6 rounded-xl border border-dashed border-theme text-center text-xs text-muted">
+                  No variants configured yet. Select sizes and colors above, then click <strong className="text-primary">Generate Variants</strong>.
+                </div>
+              ) : (
+                <div className="space-y-3 max-h-[460px] overflow-y-auto pr-1">
+                  {variants.map((v, i) => (
+                    <div
+                      key={v.id || `${v.size}-${v.color}-${i}`}
+                      className="p-3.5 rounded-xl border border-theme bg-surface-subtle/40 flex flex-col sm:flex-row items-start sm:items-center gap-3"
+                    >
+                      <div className="w-full sm:w-44">
+                        <label className="text-[10px] uppercase font-bold text-muted">Variant SKU</label>
+                        <Input
+                          placeholder="Variant SKU"
+                          value={v.sku}
+                          onChange={(e) => updateVariant(i, 'sku', e.target.value)}
+                          className="text-xs h-9 font-mono"
                         />
-                        <span
-                          className={`text-xs font-semibold ${
-                            v.inStock ? 'text-emerald-500' : 'text-rose-500'
-                          }`}
+                      </div>
+
+                      <div className="w-full sm:w-36">
+                        <label className="text-[10px] uppercase font-bold text-muted">Size</label>
+                        <select
+                          value={v.size}
+                          onChange={(e) => updateVariant(i, 'size', e.target.value)}
+                          className="w-full bg-surface border border-theme rounded-xl px-2.5 py-1.5 text-xs text-primary focus:outline-none focus:ring-1 focus:ring-amber-500 h-9"
                         >
-                          {v.inStock ? 'In Stock' : 'Out of Stock'}
-                        </span>
+                          {!selectedSizes.includes(v.size) && v.size && (
+                            <option value={v.size}>{v.size} (Legacy)</option>
+                          )}
+                          {selectedSizes.map((s) => (
+                            <option key={s} value={s}>{s}</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="w-full sm:w-40">
+                        <label className="text-[10px] uppercase font-bold text-muted">Color</label>
+                        <select
+                          value={v.color}
+                          onChange={(e) => {
+                            const chosenColor = e.target.value;
+                            const found = availableColorsList.find((c) => c.name === chosenColor);
+                            updateVariant(i, 'color', chosenColor);
+                            if (found) updateVariant(i, 'colorHex', found.hex);
+                          }}
+                          className="w-full bg-surface border border-theme rounded-xl px-2.5 py-1.5 text-xs text-primary focus:outline-none focus:ring-1 focus:ring-amber-500 h-9"
+                        >
+                          {!selectedColors.includes(v.color) && v.color && (
+                            <option value={v.color}>{v.color} (Legacy)</option>
+                          )}
+                          {selectedColors.map((c) => (
+                            <option key={c} value={c}>{c}</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="w-full sm:w-36 flex flex-col justify-center">
+                        <label className="text-[10px] uppercase font-bold text-muted mb-1">
+                          Availability {v.stockQuantity !== null && v.stockQuantity !== undefined ? `(Qty: ${v.stockQuantity})` : ''}
+                        </label>
+                        <div className="flex items-center gap-2 h-9">
+                          <Switch
+                            checked={v.inStock}
+                            onChange={(val) => updateVariant(i, 'inStock', val)}
+                          />
+                          <span
+                            className={`text-xs font-semibold ${
+                              v.inStock ? 'text-emerald-500' : 'text-rose-500'
+                            }`}
+                          >
+                            {v.inStock ? 'In Stock' : 'Out of Stock'}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="pt-4 sm:pt-3 ml-auto">
+                        <button
+                          type="button"
+                          onClick={() => removeVariant(i)}
+                          className="text-muted hover:text-rose-500 p-1.5 transition-colors"
+                          title="Remove variant"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
                     </div>
-
-                    <div className="pt-4 sm:pt-3 ml-auto">
-                      <button
-                        type="button"
-                        onClick={() => removeVariant(i)}
-                        className="text-muted hover:text-rose-500 p-1.5 transition-colors"
-                        title="Remove variant"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div> */}
+                  ))}
+                </div>
+              )}
+            </div>
 
             {/* Section 5: Reusable Product Policies */}
             <div className="p-6 rounded-2xl bg-surface border border-theme shadow-xs space-y-4">
