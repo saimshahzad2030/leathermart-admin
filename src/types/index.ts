@@ -554,6 +554,7 @@ export interface OrderItem {
   quantity: number;
   unitPrice: number | string;
   totalPrice: number | string;
+  customizationNote?: string | null;
   createdAt?: string;
 }
 

@@ -8,6 +8,17 @@ import {
   Pagination,
 } from '@/types';
 
+const normalizeOrder = (order: Order): Order => {
+  if (!order || !Array.isArray(order.items)) return order;
+  return {
+    ...order,
+    items: order.items.map((item) => ({
+      ...item,
+      customizationNote: item.customizationNote ?? null,
+    })),
+  };
+};
+
 export const ordersApi = {
   /**
    * List orders with server-side filters and pagination.
@@ -80,7 +91,7 @@ export const ordersApi = {
       orders = orders.filter((o) => new Date(o.createdAt).getTime() <= end);
     }
 
-    return { orders, pagination };
+    return { orders: orders.map(normalizeOrder), pagination };
   },
 
   /**
@@ -89,7 +100,7 @@ export const ordersApi = {
    */
   getOrderById: async (id: string): Promise<Order> => {
     const res = await apiClient.get<ApiResponse<Order>>(`/admin/orders/${id}`);
-    return res.data.data;
+    return normalizeOrder(res.data.data);
   },
 
   /**
@@ -101,6 +112,6 @@ export const ordersApi = {
       status,
       note: note?.trim() || undefined,
     });
-    return res.data.data;
+    return normalizeOrder(res.data.data);
   },
 };

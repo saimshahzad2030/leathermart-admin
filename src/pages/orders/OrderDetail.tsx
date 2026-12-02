@@ -404,59 +404,91 @@ export const OrderDetail: React.FC = () => {
             </div>
 
             <div className="divide-y divide-theme">
-              {order.items?.map((item) => (
-                <div key={item.id} className="p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 hover:bg-surface-subtle/40 transition-colors">
-                  <div className="flex items-center gap-4">
-                    {/* Product Thumbnail */}
-                    <div className="w-16 h-20 rounded-xl bg-zinc-900 border border-theme overflow-hidden shrink-0 flex items-center justify-center">
-                      {item.productImage ? (
-                        <img
-                          src={item.productImage}
-                          alt={item.productName}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <ShoppingBag className="w-6 h-6 text-zinc-600" />
-                      )}
-                    </div>
+              {order.items?.map((item, idx) => {
+                const customizationNote =
+                  typeof item.customizationNote === 'string' && item.customizationNote.trim().length > 0
+                    ? item.customizationNote.trim()
+                    : null;
 
-                    <div className="space-y-1">
-                      <h4 className="font-semibold text-sm text-primary font-serif-luxury">
-                        {item.productName}
-                      </h4>
-                      <div className="flex items-center gap-2 flex-wrap text-xs text-muted">
-                        {item.sku && (
-                          <span className="font-mono text-[11px] text-zinc-400">
-                            SKU: {item.sku}
-                          </span>
-                        )}
-                        <span>•</span>
-                        <span>Size: <strong className="text-primary">{item.size || 'Standard'}</strong></span>
-                        <span>•</span>
-                        <span className="flex items-center gap-1.5">
-                          Color: <strong className="text-primary">{item.color || 'Classic'}</strong>
-                          {item.colorHex && (
-                            <span
-                              className="w-2.5 h-2.5 rounded-full border border-theme shrink-0"
-                              style={{ backgroundColor: item.colorHex }}
+                return (
+                  <div
+                    key={item.id || `${item.productId || 'item'}-${idx}`}
+                    className="p-5 bg-surface-hover transition-colors"
+                  >
+                    <div className="flex flex-col sm:flex-row items-start justify-between gap-4">
+                      <div className="flex items-start gap-4 min-w-0 flex-1">
+                        {/* Product Thumbnail */}
+                        <div className="w-16 h-20 rounded-xl bg-zinc-900 border border-theme overflow-hidden shrink-0 flex items-center justify-center">
+                          {item.productImage ? (
+                            <img
+                              src={item.productImage}
+                              alt={item.productName}
+                              className="w-full h-full object-cover"
                             />
+                          ) : (
+                            <ShoppingBag className="w-6 h-6 text-zinc-600" />
                           )}
+                        </div>
+
+                        <div className="space-y-1 min-w-0 flex-1">
+                          <h4 className="font-semibold text-sm text-primary font-serif-luxury">
+                            {item.productName}
+                          </h4>
+                          <div className="flex items-center gap-2 flex-wrap text-xs text-muted">
+                            {item.sku && (
+                              <>
+                                <span className="font-mono text-[11px] text-zinc-400">
+                                  SKU: {item.sku}
+                                </span>
+                                <span>•</span>
+                              </>
+                            )}
+                            <span>
+                              Size: <strong className="text-primary">{item.size || 'Standard'}</strong>
+                            </span>
+                            <span>•</span>
+                            <span className="flex items-center gap-1.5">
+                              Color: <strong className="text-primary">{item.color || 'Classic'}</strong>
+                              {item.colorHex && (
+                                <span
+                                  className="w-2.5 h-2.5 rounded-full border border-theme shrink-0"
+                                  style={{ backgroundColor: item.colorHex }}
+                                />
+                              )}
+                            </span>
+                          </div>
+
+                          {customizationNote && (
+                            <div
+                              className="mt-2.5 p-3 rounded-xl bg-surface-subtle border border-gold space-y-1"
+                              data-testid={`order-item-customization-note-${item.id || idx}`}
+                            >
+                              <div className="flex items-center gap-1.5 text-[10px] font-mono font-semibold uppercase tracking-wider text-amber-500">
+                                <FileText className="w-3 h-3 shrink-0" />
+                                <span>Customer Customization Request</span>
+                              </div>
+                              <p className="text-xs text-primary leading-relaxed whitespace-pre-wrap break-words">
+                                {customizationNote}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Quantity & Price */}
+                      <div className="flex sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto text-xs shrink-0">
+                        <span className="text-muted">
+                          Qty: <strong className="text-primary font-mono">{item.quantity}</strong> ×{' '}
+                          {formatCurrency(Number(item.unitPrice), order.currency)}
+                        </span>
+                        <span className="font-bold text-sm font-serif-luxury text-primary sm:mt-1">
+                          {formatCurrency(Number(item.totalPrice), order.currency)}
                         </span>
                       </div>
                     </div>
                   </div>
-
-                  {/* Quantity & Price */}
-                  <div className="flex sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto text-xs">
-                    <span className="text-muted">
-                      Qty: <strong className="text-primary font-mono">{item.quantity}</strong> × {formatCurrency(Number(item.unitPrice), order.currency)}
-                    </span>
-                    <span className="font-bold text-sm font-serif-luxury text-primary sm:mt-1">
-                      {formatCurrency(Number(item.totalPrice), order.currency)}
-                    </span>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             {/* Financial Summary Breakdown */}
