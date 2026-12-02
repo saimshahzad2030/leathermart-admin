@@ -113,6 +113,7 @@ export interface ProductVariant {
   colorHex?: string;
   inStock: boolean;
   stock?: number;
+  stockQuantity?: number | null;
   priceOverride?: number | null;
 }
 
