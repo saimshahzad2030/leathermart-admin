@@ -27,6 +27,7 @@ import {
   validateProductVariants,
 } from '@/lib/variants';
 import { validateRegionalPricingErrors } from '@/lib/productPricing';
+import { normalizeProductImages } from '@/lib/productImages';
 import {
   ArrowLeft,
   Save,
@@ -216,7 +217,7 @@ export const ProductForm: React.FC = () => {
       setSeoTitle(existingProduct.seoTitle || '');
       setSeoDescription(existingProduct.seoDescription || '');
 
-      if (existingProduct.images?.length) setImages(existingProduct.images);
+      if (existingProduct.images?.length) setImages(normalizeProductImages(existingProduct.images));
 
       if (existingProduct.variants?.length) {
         setVariants(
@@ -534,7 +535,7 @@ export const ProductForm: React.FC = () => {
       seoDescription: seoDescription.trim() || undefined,
       specifications: specifications.filter((s) => s.trim().length > 0),
       careInstructions: careInstructions.filter((c) => c.trim().length > 0),
-      images,
+      images: normalizeProductImages(images),
       variants: variants.map((v) => ({
         ...(v.id ? { id: v.id } : {}),
         sku: v.sku.trim() || buildVariantSku(sku, v.size, v.color),

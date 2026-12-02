@@ -95,13 +95,15 @@ export interface ProductRegionalPrice {
   updatedAt?: string;
 }
 
+export type ProductImageType = 'front' | 'back' | 'detail' | 'editorial' | 'perspective';
+
 export interface ProductImage {
   id?: string;
   url: string;
   alt?: string;
   isPrimary?: boolean;
   isHover?: boolean;
-  type?: string;
+  type?: ProductImageType;
   sortOrder?: number;
 }
 
