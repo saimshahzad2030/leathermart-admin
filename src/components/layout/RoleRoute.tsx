@@ -23,7 +23,7 @@ export const RoleRoute: React.FC<RoleRouteProps> = ({ allowedRoles }) => {
         </h2>
         <p className="text-sm text-muted leading-relaxed mb-6">
           Your administrative role (<strong className="text-primary">{user?.role}</strong>) does not
-          have the permissions required to access this section of the atelier console.
+          have the permissions required to access this section of the AuraAdorn console.
         </p>
         <Link to="/">
           <Button variant="outline" size="sm" leftIcon={<ArrowLeft className="w-4 h-4" />}>

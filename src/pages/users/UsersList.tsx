@@ -274,7 +274,7 @@ export const UsersList: React.FC = () => {
               <FormField label="Email Address" required error={getFieldError(fieldErrors, 'email')}>
                 <Input
                   type="email"
-                  placeholder="marco.m@ateliervalenti.com"
+                  placeholder="admin@auraadorn.com"
                   value={email}
                   onChange={(e) => {
                     setEmail(e.target.value);

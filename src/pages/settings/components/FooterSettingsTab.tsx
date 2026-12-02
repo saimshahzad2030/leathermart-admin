@@ -40,12 +40,12 @@ interface FooterSettingsTabProps {
 }
 
 const SUPPORTED_SOCIAL_PLATFORMS = [
-  { id: 'instagram', label: 'Instagram', placeholder: 'https://www.instagram.com/ateliervalenti' },
-  { id: 'facebook', label: 'Facebook', placeholder: 'https://www.facebook.com/ateliervalenti' },
-  { id: 'pinterest', label: 'Pinterest', placeholder: 'https://www.pinterest.com/ateliervalenti' },
-  { id: 'tiktok', label: 'TikTok', placeholder: 'https://www.tiktok.com/@ateliervalenti' },
-  { id: 'youtube', label: 'YouTube', placeholder: 'https://www.youtube.com/@ateliervalenti' },
-  { id: 'linkedin', label: 'LinkedIn', placeholder: 'https://www.linkedin.com/company/ateliervalenti' },
+  { id: 'instagram', label: 'Instagram', placeholder: 'https://www.instagram.com/auraadornpk' },
+  { id: 'facebook', label: 'Facebook', placeholder: 'https://www.facebook.com/auraadornpk' },
+  { id: 'pinterest', label: 'Pinterest', placeholder: 'https://www.pinterest.com/auraadornpk' },
+  { id: 'tiktok', label: 'TikTok', placeholder: 'https://www.tiktok.com/@auraadornpk' },
+  { id: 'youtube', label: 'YouTube', placeholder: 'https://www.youtube.com/@auraadornpk' },
+  { id: 'linkedin', label: 'LinkedIn', placeholder: 'https://www.linkedin.com/company/auraadorn' },
 ] as const;
 
 export const FooterSettingsTab: React.FC<FooterSettingsTabProps> = ({ onDirtyChange }) => {
@@ -675,13 +675,13 @@ export const FooterSettingsTab: React.FC<FooterSettingsTabProps> = ({ onDirtyCha
         </div>
       </div>
 
-      {/* Section A: Atelier Credentials & Trust Badges */}
+      {/* Section A: Brand Credentials & Trust Badges */}
       <div className="p-6 rounded-2xl bg-surface border border-theme shadow-xs space-y-5">
         <div className="border-b border-theme pb-3">
           <div className="flex items-center gap-2">
             <Shield className="w-4 h-4 text-amber-500" />
             <h3 className="text-xs font-bold uppercase tracking-wider text-secondary">
-              Atelier Credentials & Trust Badges
+              Brand Credentials & Trust Badges
             </h3>
           </div>
           <p className="text-xs text-muted mt-0.5">
@@ -713,7 +713,7 @@ export const FooterSettingsTab: React.FC<FooterSettingsTabProps> = ({ onDirtyCha
           >
             <Input
               disabled={!canEdit}
-              placeholder="@ATELIERVALENTI"
+              placeholder="@AURAADORNPK"
               value={instagramHandle}
               onChange={(e) => {
                 setInstagramHandle(e.target.value);
@@ -725,13 +725,13 @@ export const FooterSettingsTab: React.FC<FooterSettingsTabProps> = ({ onDirtyCha
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <FormField
-            label="Milan Flagship Workshop Address"
+            label="Flagship Studio / Workshop Address"
             description="Displayed on the storefront brand column."
             error={getFieldError(fieldErrors, 'atelierAddress', 'atelier_address', 'footer.atelierAddress')}
           >
             <Input
               disabled={!canEdit}
-              placeholder="e.g. Via Montenapoleone, 27, 20121 Milano, Italy"
+              placeholder="e.g. AuraAdorn Flagship Studio, Lahore / Karachi, Pakistan"
               value={atelierAddress}
               onChange={(e) => {
                 setAtelierAddress(e.target.value);
@@ -758,14 +758,14 @@ export const FooterSettingsTab: React.FC<FooterSettingsTabProps> = ({ onDirtyCha
         </div>
       </div>
 
-      {/* Section B: Atelier Cities Strip */}
+      {/* Section B: Flagship Cities Strip */}
       <div className="p-6 rounded-2xl bg-surface border border-theme shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-theme pb-3">
           <div>
             <div className="flex items-center gap-2">
               <MapPin className="w-4 h-4 text-amber-500" />
               <h3 className="text-xs font-bold uppercase tracking-wider text-secondary">
-                Atelier Flagship Cities Strip
+                Flagship Cities Strip
               </h3>
             </div>
             <p className="text-xs text-muted mt-0.5">
@@ -842,7 +842,7 @@ export const FooterSettingsTab: React.FC<FooterSettingsTabProps> = ({ onDirtyCha
           <div className="flex items-center gap-2">
             <Share2 className="w-4 h-4 text-amber-500" />
             <h3 className="text-xs font-bold uppercase tracking-wider text-secondary">
-              Atelier Social Media Profiles
+              Brand Social Media Profiles
             </h3>
           </div>
           <p className="text-xs text-muted mt-0.5">
@@ -1018,7 +1018,7 @@ export const FooterSettingsTab: React.FC<FooterSettingsTabProps> = ({ onDirtyCha
                         value={col.title}
                         error={!!colTitleError}
                         onChange={(e) => handleColumnTitleChange(colIdx, e.target.value)}
-                        placeholder="Column Title (e.g. Catalogue, Client Care, The Atelier)"
+                        placeholder="Column Title (e.g. Catalogue, Client Care, About AuraAdorn)"
                         className="font-mono text-xs uppercase tracking-wider font-semibold"
                       />
                       {colTitleError && (
@@ -1214,7 +1214,7 @@ export const FooterSettingsTab: React.FC<FooterSettingsTabProps> = ({ onDirtyCha
               previewDevice === 'mobile' ? 'max-w-sm' : 'w-full'
             }`}
           >
-            {/* Atelier Storefront Dark Footer Simulation */}
+            {/* Storefront Dark Footer Simulation */}
             <div className="bg-[#0A0908] text-[#E7DFD5] p-6 sm:p-8 font-sans space-y-8 select-none">
               {/* Brand & Address + Columns Grid */}
               <div
@@ -1227,13 +1227,13 @@ export const FooterSettingsTab: React.FC<FooterSettingsTabProps> = ({ onDirtyCha
                 {/* Brand Column */}
                 <div className={previewDevice === 'mobile' ? 'space-y-3' : 'lg:col-span-1 space-y-3'}>
                   <div className="font-serif text-lg tracking-[0.2em] font-light uppercase text-[#F7F4EE]">
-                    {branding.platformName ? branding.platformName.toUpperCase() : 'STOREFRONT'}
+                    {branding.platformName ? branding.platformName.toUpperCase() : 'AURAADORN'}
                   </div>
                   <p className="text-[11px] text-white/50 leading-relaxed font-light">
-                    Handcrafted European leather outerwear crafted by hand in our Milanese atelier.
+                    Handcrafted luxury apparel and accessories crafted with timeless elegance by AuraAdorn.
                   </p>
                   <p className="text-[10px] text-white/40 font-mono">
-                    {atelierAddress || 'Via Montenapoleone, 27, 20121 Milano, Italy'}
+                    {atelierAddress || 'AuraAdorn Flagship Studio, Pakistan'}
                   </p>
 
                   {/* Active Social Icons */}

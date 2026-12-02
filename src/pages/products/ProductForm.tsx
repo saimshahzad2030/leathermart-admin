@@ -534,8 +534,8 @@ export const ProductForm: React.FC = () => {
               </h1>
               <p className="text-xs text-muted mt-0.5">
                 {isEdit
-                  ? 'Maintain atelier technical specifications, sizes, colors, regional pricing, and policies'
-                  : 'Register a bespoke leather garment specification in the central catalog'}
+                  ? 'Maintain garment technical specifications, sizes, colors, regional pricing, and policies'
+                  : 'Register a bespoke luxury garment specification in the central catalog'}
               </p>
             </div>
           </div>
@@ -588,7 +588,7 @@ export const ProductForm: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FormField label="Product Name" required error={errors.name}>
                   <Input
-                    placeholder="e.g. Milanese Double-Rider Biker Jacket"
+                    placeholder="e.g. Signature Double-Rider Biker Jacket"
                     value={name}
                     onChange={(e) => {
                       setName(e.target.value);
@@ -616,7 +616,7 @@ export const ProductForm: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FormField label="URL Slug" error={errors.slug}>
                   <Input
-                    placeholder="e.g. milanese-double-rider"
+                    placeholder="e.g. signature-double-rider"
                     value={slug}
                     onChange={(e) => {
                       setSlug(e.target.value);
@@ -1022,7 +1022,7 @@ export const ProductForm: React.FC = () => {
                 />
               </FormField>
 
-              <FormField label="Curator / Atelier Editorial Quote">
+              <FormField label="Curator / Editorial Quote">
                 <Input
                   placeholder="e.g. 'A sculpted European double rider engineered with bespoke lapels.'"
                   value={editorialQuote}
@@ -1171,7 +1171,7 @@ export const ProductForm: React.FC = () => {
               <div className="p-3.5 rounded-xl border border-theme bg-surface-subtle/50 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase text-primary">Italy Domestic (€ EUR)</span>
-                  <span className="text-[10px] font-mono text-muted">Direct Italian Atelier</span>
+                  <span className="text-[10px] font-mono text-muted">Italy Direct</span>
                 </div>
                 <FormField label="Italy Price (€ EUR)" error={errors.priceIT}>
                   <Input
@@ -1243,7 +1243,7 @@ export const ProductForm: React.FC = () => {
                 <div className="flex items-center justify-between pt-2 border-t border-theme">
                   <div>
                     <span className="text-xs font-bold text-primary block">Bestseller Badge</span>
-                    <span className="text-[10px] text-muted">Flagged as atelier staple</span>
+                    <span className="text-[10px] text-muted">Flagged as AuraAdorn staple</span>
                   </div>
                   <Switch checked={isBestseller} onChange={setIsBestseller} />
                 </div>
@@ -1362,7 +1362,7 @@ export const ProductForm: React.FC = () => {
 
               <FormField label="Meta Title">
                 <Input
-                  placeholder="e.g. Milanese Double Rider | Leather Outerwear"
+                  placeholder="e.g. Signature Double Rider | Luxury Outerwear"
                   value={seoTitle}
                   onChange={(e) => setSeoTitle(e.target.value)}
                   className="text-xs"

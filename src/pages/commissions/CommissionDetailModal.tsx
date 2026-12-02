@@ -48,7 +48,7 @@ export const CommissionDetailModal: React.FC<CommissionDetailModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title={`Bespoke Dossier: ${commission.dossierNumber}`}
-      subtitle={`Created on ${formatDate(commission.createdAt)} • Made-to-measure Italian commission`}
+      subtitle={`Created on ${formatDate(commission.createdAt)} • Made-to-measure bespoke commission`}
       maxWidth="2xl"
     >
       <div className="space-y-6">
@@ -60,7 +60,7 @@ export const CommissionDetailModal: React.FC<CommissionDetailModalProps> = ({
           <div className="flex items-center gap-3">
             <StatusBadge status={commission.status} />
             <span className="text-xs text-secondary">
-              Atelier workflow status
+              Bespoke workflow status
             </span>
           </div>
 
@@ -134,7 +134,7 @@ export const CommissionDetailModal: React.FC<CommissionDetailModalProps> = ({
                 </strong>
               </div>
               <div className="flex justify-between py-1 text-[11px] text-muted">
-                <span>Estimated Atelier Delivery:</span>
+                <span>Estimated Delivery:</span>
                 <span>{commission.estimatedDelivery || '4–6 weeks'}</span>
               </div>
             </div>
@@ -227,7 +227,7 @@ export const CommissionDetailModal: React.FC<CommissionDetailModalProps> = ({
         {/* Internal Atelier Notes */}
         <div className="space-y-2">
           <label className="text-xs font-semibold uppercase tracking-wider text-secondary">
-            Internal Atelier Craft Notes
+            Internal Craft Notes
           </label>
           <Textarea
             rows={3}

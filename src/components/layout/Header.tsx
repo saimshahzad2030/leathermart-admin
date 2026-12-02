@@ -67,15 +67,14 @@ export const Header: React.FC<HeaderProps> = ({ onToggleMobile }) => {
     if (path.startsWith('/commissions')) return 'Bespoke Commissions';
     if (path.startsWith('/reviews')) return 'Client Review Moderation';
     if (path.startsWith('/bespoke-studio')) return 'Bespoke Custom Studio Options';
-    if (path.startsWith('/cms')) return 'Homepage Modular Sections';
     if (path.startsWith('/testimonials')) return 'Client Testimonials';
-    if (path.startsWith('/social-looks')) return 'Social Looks & Media Feed';
-    if (path.startsWith('/subscribers')) return 'Newsletter Subscribers';
+    if (path.startsWith('/orders')) return 'Orders Management';
+    if (path.startsWith('/payments')) return 'Payments Management';
     if (path.startsWith('/media')) return 'Media Asset Library';
     if (path.startsWith('/settings')) return 'Store Configuration';
     if (path.startsWith('/users')) return 'Staff Administration';
     if (path.startsWith('/profile')) return 'My Account & Security';
-    return 'Atelier Administration';
+    return 'AuraAdorn Administration';
   };
 
   const handleLogout = async () => {

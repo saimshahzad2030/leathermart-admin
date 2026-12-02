@@ -179,7 +179,7 @@ export const Dashboard: React.FC = () => {
       value: subscribersData ? `${subscribersData.length} VIPs` : '—',
       subtext: `${mediaData?.pagination.totalCount || 0} media assets in library`,
       icon: Users,
-      href: '/subscribers',
+      href: '/media',
       color: 'sky',
     },
   ];
@@ -199,7 +199,7 @@ export const Dashboard: React.FC = () => {
               Welcome, {user?.firstName} {user?.lastName}
             </h1>
             <p className="text-sm text-secondary max-w-2xl leading-relaxed">
-              Real-time operational dashboard for {branding.platformName || 'platform'} merchandise, catalogue, bespoke commissions, and content management.
+              Real-time operational dashboard for {branding.platformName || 'AuraAdorn'} merchandise, catalogue, bespoke commissions, and content management.
             </p>
           </div>
 

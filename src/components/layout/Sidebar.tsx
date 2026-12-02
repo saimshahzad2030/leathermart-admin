@@ -11,10 +11,7 @@ import {
   FileText,
   Star,
   Sliders,
-  Sparkles,
   MessageSquareQuote,
-  Camera,
-  Mail,
   Image,
   Settings,
   Users,
@@ -23,7 +20,9 @@ import {
   ShieldCheck,
   LucideIcon,
   Inbox,
-  Compass,
+  ShoppingBag,
+  CreditCard,
+  Boxes,
 } from 'lucide-react';
 
 interface NavItem {
@@ -70,14 +69,24 @@ export const Sidebar: React.FC<SidebarProps> = ({
       ],
     },
     {
+      title: 'Sales & Orders',
+      items: [
+        { label: 'Orders', href: '/orders', icon: ShoppingBag },
+        { label: 'Payments', href: '/payments', icon: CreditCard },
+      ],
+    },
+    {
       title: 'Catalogue',
       items: [
         { label: 'Products', href: '/products', icon: Layers },
+        ...(hasRole(['super_admin', 'store_manager', 'content_editor'])
+          ? [{ label: 'Inventory', href: '/inventory', icon: Boxes }]
+          : []),
         { label: 'Categories & Capsules', href: '/categories', icon: FolderTree },
       ],
     },
     {
-      title: 'Atelier & Clients',
+      title: 'Bespoke & Clients',
       items: [
         { label: 'Contact Inquiries', href: '/contact-messages', icon: Inbox },
         { label: 'Bespoke Commissions', href: '/commissions', icon: FileText },
@@ -85,16 +94,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { label: 'Bespoke Studio Options', href: '/bespoke-studio', icon: Sliders },
       ],
     },
-    {
-      title: 'Content & CMS',
-      items: [
-        { label: 'Navigation Management', href: '/navigation', icon: Compass },
-        { label: 'Homepage Sections', href: '/cms', icon: Sparkles },
-        { label: 'Client Testimonials', href: '/testimonials', icon: MessageSquareQuote },
-        { label: 'Social Looks', href: '/social-looks', icon: Camera },
-        { label: 'Subscribers', href: '/subscribers', icon: Mail },
-      ],
-    },
+    // {
+    //   title: 'Content & CMS',
+    //   items: [
+    //     { label: 'Client Testimonials', href: '/testimonials', icon: MessageSquareQuote },
+    //   ],
+    // },
     {
       title: 'System & Admin',
       items: [

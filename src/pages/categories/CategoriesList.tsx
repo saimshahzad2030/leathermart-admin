@@ -116,7 +116,7 @@ export const CategoriesList: React.FC = () => {
     mutationFn: (id: string) => categoriesApi.deleteCategory(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-categories-full'] });
-      toast.success('Category removed from atelier.');
+      toast.success('Category removed successfully.');
       setDeleteCategoryTarget(null);
     },
     onError: (err: any) => {
@@ -170,7 +170,7 @@ export const CategoriesList: React.FC = () => {
     mutationFn: (id: string) => categoriesApi.deleteCollection(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-collections-full'] });
-      toast.success('Collection removed from atelier.');
+      toast.success('Collection removed successfully.');
       setDeleteCollectionTarget(null);
     },
     onError: (err: any) => {

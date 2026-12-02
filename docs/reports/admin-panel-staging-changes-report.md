@@ -1,4 +1,4 @@
-# Atelier Valenti Milano / LeatherMart Admin Panel
+# AuraAdorn / AuraAdorn Pk Admin Panel
 ## Client-Facing Changes & Feature Evolution Report
 ### Comparison: Local Main Baseline (`92e3c03`) vs Latest Staging (`65e591d`)
 
@@ -8,7 +8,7 @@
 
 | Metadata Field | Details |
 | :--- | :--- |
-| **Project** | Atelier Valenti Milano / LeatherMart Executive Administration Console |
+| **Project** | AuraAdorn / AuraAdorn Pk Executive Administration Console |
 | **Repository** | `leathermart-admin` |
 | **Target Audience** | Business Stakeholders, Product Leadership, and Administrative Users |
 | **Review Window** | September 21, 2026 – October 24, 2026 |
@@ -19,7 +19,7 @@
 | **Build & Typecheck Status** | Verified clean passing build (`tsc && vite build` — 0 errors) |
 
 ### Purpose of this Report
-This document provides a comprehensive, non-technical explanation of the technical and functional enhancements introduced to the **Atelier Valenti Milano Admin Panel** on the `staging` branch. It explains the practical business value of each capability, clarifies what the system did before versus what it does now, provides full transparency regarding verification and dependencies, and details the technical footprint in the appendix.
+This document provides a comprehensive, non-technical explanation of the technical and functional enhancements introduced to the **AuraAdorn Admin Panel** on the `staging` branch. It explains the practical business value of each capability, clarifies what the system did before versus what it does now, provides full transparency regarding verification and dependencies, and details the technical footprint in the appendix.
 
 ---
 
@@ -105,7 +105,7 @@ The core business and operational achievements include:
 
 ### 5. Client Concierge & Inquiries (Contact Messages Module)
 
-* **Location in Admin**: Sidebar &rarr; `Atelier & Clients` &rarr; `Contact Inquiries` (`/contact-messages`)
+* **Location in Admin**: Sidebar &rarr; `Bespoke & Clients` &rarr; `Contact Inquiries` (`/contact-messages`)
 * **Underlying Code**: `src/pages/contact-messages/ContactMessagesList.tsx`, `src/pages/contact-messages/ContactMessageDetailModal.tsx`, `src/lib/api/contact.ts`, `src/types/index.ts`
 
 | Item | Details |
@@ -244,7 +244,7 @@ Prior to general production release, the following items are recommended for the
 
 ## I. Overall Outcome
 
-The work delivered on the `staging` branch represents a substantial leap in operational maturity for the Atelier Valenti Milano / LeatherMart platform. The administration panel is now fully unbranded and customizable, equipped with master attribute controls for luxury garments, capable of multi-currency international commerce, and fortified with enterprise error handling.
+The work delivered on the `staging` branch represents a substantial leap in operational maturity for the AuraAdorn / AuraAdorn Pk platform. The administration panel is now fully unbranded and customizable, equipped with master attribute controls for luxury garments, capable of multi-currency international commerce, and fortified with enterprise error handling.
 
 The codebase compiles cleanly, passes TypeScript validation, and is prepared for staging server deployment and stakeholder acceptance testing.
 

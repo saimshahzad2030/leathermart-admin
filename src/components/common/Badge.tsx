@@ -63,23 +63,32 @@ export const StatusBadge: React.FC<{ status: string; className?: string }> = ({ 
     case 'active':
     case 'completed':
     case 'approved':
-      return <Badge variant="emerald" dot className={className}>{status}</Badge>;
+    case 'paid':
+    case 'delivered':
+      return <Badge variant="emerald" dot className={className}>{status.replace('_', ' ')}</Badge>;
+    case 'confirmed':
+    case 'shipped':
     case 'new':
-      return <Badge variant="sky" dot className={className}>New</Badge>;
+      return <Badge variant="sky" dot className={className}>{status.replace('_', ' ')}</Badge>;
     case 'in_progress':
-      return <Badge variant="amber" dot className={className}>In Progress</Badge>;
-    case 'spam':
-      return <Badge variant="rose" className={className}>Spam</Badge>;
-    case 'draft':
-    case 'pending':
-      return <Badge variant="amber" dot className={className}>{status}</Badge>;
+    case 'processing':
     case 'in_tailoring':
     case 'contacted':
       return <Badge variant="gold" dot className={className}>{status.replace('_', ' ')}</Badge>;
+    case 'spam':
+    case 'failed':
+      return <Badge variant="rose" dot className={className}>{status.replace('_', ' ')}</Badge>;
+    case 'draft':
+    case 'pending':
+    case 'refund_pending':
+      return <Badge variant="amber" dot className={className}>{status.replace('_', ' ')}</Badge>;
+    case 'partially_refunded':
+      return <Badge variant="amber" className={className}>Partially Refunded</Badge>;
     case 'cancelled':
     case 'deactivated':
     case 'rejected':
-      return <Badge variant="rose" className={className}>{status}</Badge>;
+    case 'refunded':
+      return <Badge variant="rose" className={className}>{status.replace('_', ' ')}</Badge>;
     case 'super_admin':
       return <Badge variant="gold" className={className}>Super Admin</Badge>;
     case 'store_manager':
@@ -90,5 +99,57 @@ export const StatusBadge: React.FC<{ status: string; className?: string }> = ({ 
       return <Badge variant="amber" className={className}>Concierge</Badge>;
     default:
       return <Badge variant="muted" className={className}>{status.replace('_', ' ')}</Badge>;
+  }
+};
+
+export const OrderStatusBadge: React.FC<{ status: string; size?: 'sm' | 'md'; className?: string }> = ({
+  status,
+  size = 'md',
+  className,
+}) => {
+  switch (status.toUpperCase()) {
+    case 'PENDING':
+      return <Badge variant="amber" size={size} dot className={className}>Pending</Badge>;
+    case 'CONFIRMED':
+      return <Badge variant="sky" size={size} dot className={className}>Confirmed</Badge>;
+    case 'PROCESSING':
+      return <Badge variant="gold" size={size} dot className={className}>Processing</Badge>;
+    case 'SHIPPED':
+      return <Badge variant="sky" size={size} dot className={className}>Shipped</Badge>;
+    case 'DELIVERED':
+      return <Badge variant="emerald" size={size} dot className={className}>Delivered</Badge>;
+    case 'CANCELLED':
+      return <Badge variant="rose" size={size} className={className}>Cancelled</Badge>;
+    case 'REFUNDED':
+      return <Badge variant="muted" size={size} className={className}>Refunded</Badge>;
+    default:
+      return <Badge variant="muted" size={size} className={className}>{status}</Badge>;
+  }
+};
+
+export const PaymentStatusBadge: React.FC<{ status: string; size?: 'sm' | 'md'; className?: string }> = ({
+  status,
+  size = 'md',
+  className,
+}) => {
+  switch (status.toUpperCase()) {
+    case 'PAID':
+      return <Badge variant="emerald" size={size} dot className={className}>Paid</Badge>;
+    case 'APPROVED':
+      return <Badge variant="emerald" size={size} dot className={className}>Approved</Badge>;
+    case 'PENDING':
+      return <Badge variant="amber" size={size} dot className={className}>Pending</Badge>;
+    case 'FAILED':
+      return <Badge variant="rose" size={size} dot className={className}>Failed</Badge>;
+    case 'CANCELLED':
+      return <Badge variant="rose" size={size} className={className}>Cancelled</Badge>;
+    case 'REFUND_PENDING':
+      return <Badge variant="amber" size={size} dot className={className}>Refund Pending</Badge>;
+    case 'PARTIALLY_REFUNDED':
+      return <Badge variant="amber" size={size} className={className}>Partially Refunded</Badge>;
+    case 'REFUNDED':
+      return <Badge variant="muted" size={size} className={className}>Refunded</Badge>;
+    default:
+      return <Badge variant="muted" size={size} className={className}>{status}</Badge>;
   }
 };

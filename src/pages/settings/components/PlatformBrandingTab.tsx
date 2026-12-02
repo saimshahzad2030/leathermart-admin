@@ -350,7 +350,7 @@ export const PlatformBrandingTab: React.FC<PlatformBrandingTabProps> = ({ onDirt
                 >
                   <Input
                     id="platformName"
-                    placeholder="e.g. LeatherMart"
+                    placeholder="e.g. AuraAdorn"
                     value={platformName}
                     maxLength={150}
                     onChange={(e) => {
@@ -373,7 +373,7 @@ export const PlatformBrandingTab: React.FC<PlatformBrandingTabProps> = ({ onDirt
                 >
                   <Input
                     id="platformShortName"
-                    placeholder="e.g. LM"
+                    placeholder="e.g. AA"
                     value={platformShortName}
                     maxLength={50}
                     onChange={(e) => {
@@ -397,7 +397,7 @@ export const PlatformBrandingTab: React.FC<PlatformBrandingTabProps> = ({ onDirt
             >
               <Input
                 id="browserTitle"
-                placeholder="e.g. Platform Name — Handcrafted Leather Goods"
+                placeholder="e.g. AuraAdorn Pk — Handcrafted Luxury Goods"
                 value={browserTitle}
                 maxLength={200}
                 onChange={(e) => {
@@ -419,7 +419,7 @@ export const PlatformBrandingTab: React.FC<PlatformBrandingTabProps> = ({ onDirt
               <Textarea
                 id="metaDescription"
                 rows={3}
-                placeholder="e.g. Luxury Italian calfskin and lambskin outerwear crafted by hand in our Milanese atelier..."
+                placeholder="e.g. Luxury handcrafted apparel and accessories by AuraAdorn Pk..."
                 value={metaDescription}
                 maxLength={1000}
                 onChange={(e) => {

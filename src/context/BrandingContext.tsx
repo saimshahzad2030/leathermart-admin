@@ -74,7 +74,7 @@ export function normalizeBranding(raw: any): PlatformBranding {
       ? source.browserTitle.trim()
       : platformName
       ? `${platformName} | Executive Administration`
-      : 'Executive Administration Console';
+      : 'AuraAdorn | Executive Administration Console';
   const metaDescription =
     typeof source.metaDescription === 'string' && source.metaDescription.trim()
       ? source.metaDescription.trim()

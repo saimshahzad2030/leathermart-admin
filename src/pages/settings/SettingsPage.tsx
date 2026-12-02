@@ -56,7 +56,7 @@ export const SettingsPage: React.FC = () => {
 
   // Announcement state
   const [announcementEnabled, setAnnouncementEnabled] = useState(true);
-  const [announcementBadge, setAnnouncementBadge] = useState('Milano Atelier');
+  const [announcementBadge, setAnnouncementBadge] = useState('AuraAdorn');
   const [announcementMessage, setAnnouncementMessage] = useState('');
   const [announcementLinkText, setAnnouncementLinkText] = useState('EXPLORE BESPOKE');
   const [announcementLinkHref, setAnnouncementLinkHref] = useState('/customize');
@@ -307,7 +307,7 @@ export const SettingsPage: React.FC = () => {
             <div className="p-6 rounded-2xl bg-surface border border-theme shadow-xs space-y-4 max-w-2xl">
               <Switch
                 label="Display Top Announcement Banner"
-                description="Broadcast complimentary shipping notices or private atelier invitations."
+                description="Broadcast complimentary shipping notices or private brand announcements."
                 checked={announcementEnabled}
                 onChange={setAnnouncementEnabled}
               />
@@ -315,7 +315,7 @@ export const SettingsPage: React.FC = () => {
               <div className="grid grid-cols-2 gap-4 pt-2">
                 <FormField label="Kicker Badge" error={getFieldError(fieldErrors, 'badge', 'announcement.badge')}>
                   <Input
-                    placeholder="e.g. Milano Atelier"
+                    placeholder="e.g. AuraAdorn Studio"
                     value={announcementBadge}
                     onChange={(e) => {
                       setAnnouncementBadge(e.target.value);

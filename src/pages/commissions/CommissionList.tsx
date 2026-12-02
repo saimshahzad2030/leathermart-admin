@@ -189,7 +189,7 @@ export const CommissionList: React.FC = () => {
             Bespoke Commission Dossiers
           </h1>
           <p className="text-xs text-muted mt-0.5">
-            Client made-to-measure outerwear commissions and master atelier workflow tracking
+            Client made-to-measure outerwear commissions and bespoke workflow tracking
           </p>
         </div>
 
@@ -226,7 +226,7 @@ export const CommissionList: React.FC = () => {
               }
               wrapperClassName="flex-1 sm:w-48"
             >
-              <option value="">All Atelier Statuses</option>
+              <option value="">All Commission Statuses</option>
               <option value="pending">Pending Review</option>
               <option value="contacted">Client Contacted</option>
               <option value="in_tailoring">In Tailoring</option>
