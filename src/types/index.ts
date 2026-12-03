@@ -214,6 +214,7 @@ export interface Category {
   seoDescription?: string;
   isPublished?: boolean;
   createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface Collection {

@@ -415,6 +415,9 @@ export const SettingsPage: React.FC = () => {
           {/* Tab: Regional Shipping (EUR & PKR) */}
           {activeTab === 'shipping' && (
             <div className="p-6 rounded-2xl bg-surface border border-theme shadow-xs space-y-6 max-w-3xl">
+              <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-300">
+                Shipping-Inclusive Pricing Active: All product prices include delivery costs across EUR and PKR markets. Separate shipping fees are never added at checkout; these legacy fields are retained for backward compatibility only.
+              </div>
               {!canEditGlobalSettings && (
                 <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-400">
                   Read-only access: only Super Admins and Store Managers can modify shipping settings.
@@ -464,16 +467,16 @@ export const SettingsPage: React.FC = () => {
                       Pakistan Shipping Configuration (Rs. PKR)
                     </h3>
                     <p className="text-[11px] text-muted mt-0.5">
-                      Required before Pakistani (PKR) orders can complete checkout. Updating these fields preserves all EUR settings.
+                      Optional legacy reference only — PKR checkout uses shipping-inclusive product prices and does not require these fields.
                     </p>
                   </div>
                   {(freeShippingThresholdPkr.trim() === '' || standardShippingCostPkr.trim() === '') ? (
-                    <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-amber-500/15 text-amber-400 border border-amber-500/30">
-                      Unconfigured
+                    <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-white/5 text-secondary border border-theme">
+                      Shipping Included
                     </span>
                   ) : (
                     <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                      Configured
+                      Saved (Legacy)
                     </span>
                   )}
                 </div>
