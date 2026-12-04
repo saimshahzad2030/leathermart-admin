@@ -22,7 +22,7 @@ import {
   Inbox,
   ShoppingBag,
   CreditCard,
-  Boxes,
+  // Boxes,
 } from 'lucide-react';
 
 interface NavItem {
@@ -79,9 +79,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
       title: 'Catalogue',
       items: [
         { label: 'Products', href: '/products', icon: Layers },
-        ...(hasRole(['super_admin', 'store_manager', 'content_editor'])
-          ? [{ label: 'Inventory', href: '/inventory', icon: Boxes }]
-          : []),
+        // ...(hasRole(['super_admin', 'store_manager', 'content_editor'])
+        //   ? [{ label: 'Inventory', href: '/inventory', icon: Boxes }]
+        //   : []),
         { label: 'Categories & Capsules', href: '/categories', icon: FolderTree },
       ],
     },

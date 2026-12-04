@@ -1,42 +1,114 @@
-import React, { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { categoriesApi } from '@/lib/api/categories';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
+import { categoriesApi, CategoryQueryParams } from '@/lib/api/categories';
+import {
+  DEFAULT_CATEGORY_QUERY,
+  canManageCategories,
+  parseCategoryQueryFromSearchParams,
+  serializeCategoryQueryToSearchParams,
+  getActiveCategoryFilterChips,
+} from '@/lib/categoryListUtils';
 import { Category, Collection } from '@/types';
+import { DataTable, Column } from '@/components/tables/DataTable';
 import { Button } from '@/components/common/Button';
 import { RefreshButton } from '@/components/common/RefreshButton';
 import { GridCardSkeleton } from '@/components/common/Skeleton';
 import { Input } from '@/components/forms/Input';
+import { Select } from '@/components/forms/Select';
 import { Textarea } from '@/components/forms/Textarea';
+import { Switch } from '@/components/forms/Switch';
 import { FormField } from '@/components/forms/FormField';
 import { ImageUploader } from '@/components/forms/ImageUploader';
 import { Modal } from '@/components/common/Modal';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { StatusBadge } from '@/components/common/Badge';
 import { useToast } from '@/context/ToastContext';
+import { useAuth } from '@/context/AuthContext';
 import { parseApiError, clearFieldError, getFieldError } from '@/lib/apiErrors';
-import { Plus, Edit2, Trash2, FolderTree, Sparkles, Layers } from 'lucide-react';
+import {
+  Plus,
+  Edit2,
+  Trash2,
+  FolderTree,
+  Sparkles,
+  Search,
+  RotateCcw,
+  ArrowUpDown,
+  SlidersHorizontal,
+  X,
+  AlertCircle,
+  Package,
+} from 'lucide-react';
 
 export const CategoriesList: React.FC = () => {
   const toast = useToast();
+  const { user } = useAuth();
+  const canManage = canManageCategories(user?.role);
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [activeTab, setActiveTab] = useState<'categories' | 'collections'>('categories');
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  // URL-synchronized server query params for Categories
+  const [queryParams, setQueryParams] = useState<Required<CategoryQueryParams>>(() =>
+    parseCategoryQueryFromSearchParams(searchParams)
+  );
+  const [searchInput, setSearchInput] = useState<string>(queryParams.search);
+
+  // Sync URL query parameters when queryParams changes
+  useEffect(() => {
+    const nextParams = serializeCategoryQueryToSearchParams(queryParams);
+    setSearchParams(nextParams, { replace: true });
+  }, [queryParams, setSearchParams]);
+
+  // Debounced search (resets page to 1 when search changes)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const trimmed = searchInput.trim();
+      setQueryParams((prev) => {
+        if (prev.search === trimmed) return prev;
+        return { ...prev, search: trimmed, page: 1 };
+      });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
 
   // Form validation errors
   const [catFieldErrors, setCatFieldErrors] = useState<Record<string, string[]>>({});
   const [colFieldErrors, setColFieldErrors] = useState<Record<string, string[]>>({});
 
-  // Categories Queries & Mutations
+  // Paginated Categories Query
   const {
-    data: categories,
+    data: categoryPage,
     isLoading: isCategoriesLoading,
     isFetching: isCategoriesFetching,
+    isError: isCategoriesError,
+    error: categoriesError,
     refetch: refetchCategories,
   } = useQuery({
-    queryKey: ['admin-categories-full'],
-    queryFn: () => categoriesApi.listCategories(),
+    queryKey: ['admin-categories-paginated', queryParams],
+    queryFn: () => categoriesApi.listCategoriesPaginated(queryParams),
+    placeholderData: keepPreviousData,
   });
 
+  const categories = categoryPage?.data || [];
+  const pagination = categoryPage?.pagination || {
+    currentPage: queryParams.page,
+    limit: queryParams.limit,
+    totalCount: 0,
+    totalPages: 0,
+    hasNextPage: false,
+    hasPrevPage: false,
+  };
+
+  const activeFilterChips = useMemo(
+    () => getActiveCategoryFilterChips(queryParams),
+    [queryParams]
+  );
+
+  // Category modal & form state
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [deleteCategoryTarget, setDeleteCategoryTarget] = useState<Category | null>(null);
@@ -46,9 +118,11 @@ export const CategoriesList: React.FC = () => {
   const [catSubtitle, setCatSubtitle] = useState('');
   const [catDescription, setCatDescription] = useState('');
   const [catHeroImage, setCatHeroImage] = useState('');
+  const [catFeaturedOrder, setCatFeaturedOrder] = useState<number>(0);
+  const [catIsPublished, setCatIsPublished] = useState<boolean>(true);
   const [catHighlightSpecs, setCatHighlightSpecs] = useState<string[]>(['']);
 
-  // Collections Queries & Mutations
+  // Collections Queries & Mutations (preserved)
   const {
     data: collections,
     isLoading: isCollectionsLoading,
@@ -71,6 +145,13 @@ export const CategoriesList: React.FC = () => {
   const [colHeroImage, setColHeroImage] = useState('');
   const [colBadge, setColBadge] = useState('Capsule Collection');
 
+  const invalidateCategoryQueries = () => {
+    queryClient.invalidateQueries({ queryKey: ['admin-categories-paginated'] });
+    queryClient.invalidateQueries({ queryKey: ['admin-categories-full'] });
+    queryClient.invalidateQueries({ queryKey: ['admin-categories'] });
+    queryClient.invalidateQueries({ queryKey: ['admin-categories-filter'] });
+  };
+
   // Save Category Mutation
   const saveCategoryMutation = useMutation({
     mutationFn: async () => {
@@ -80,6 +161,8 @@ export const CategoriesList: React.FC = () => {
         subtitle: catSubtitle.trim(),
         description: catDescription.trim(),
         heroImage: catHeroImage.trim(),
+        featuredOrder: Number.isFinite(Number(catFeaturedOrder)) ? Number(catFeaturedOrder) : 0,
+        isPublished: Boolean(catIsPublished),
         highlightSpecs: catHighlightSpecs.filter((s) => s.trim().length > 0),
       };
 
@@ -90,8 +173,7 @@ export const CategoriesList: React.FC = () => {
       }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['admin-categories-full'] });
-      queryClient.invalidateQueries({ queryKey: ['admin-categories'] });
+      invalidateCategoryQueries();
       toast.success(`Category ${editingCategory ? 'updated' : 'created'} successfully.`);
       setCategoryModalOpen(false);
       resetCategoryForm();
@@ -115,7 +197,7 @@ export const CategoriesList: React.FC = () => {
   const deleteCategoryMutation = useMutation({
     mutationFn: (id: string) => categoriesApi.deleteCategory(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['admin-categories-full'] });
+      invalidateCategoryQueries();
       toast.success('Category removed successfully.');
       setDeleteCategoryTarget(null);
     },
@@ -185,6 +267,8 @@ export const CategoriesList: React.FC = () => {
     setCatSubtitle('');
     setCatDescription('');
     setCatHeroImage('');
+    setCatFeaturedOrder(0);
+    setCatIsPublished(true);
     setCatHighlightSpecs(['']);
     setCatFieldErrors({});
   };
@@ -196,6 +280,8 @@ export const CategoriesList: React.FC = () => {
     setCatSubtitle(cat.subtitle || '');
     setCatDescription(cat.description || '');
     setCatHeroImage(cat.heroImage || '');
+    setCatFeaturedOrder(cat.featuredOrder ?? 0);
+    setCatIsPublished(cat.isPublished ?? true);
     setCatHighlightSpecs(cat.highlightSpecs?.length ? cat.highlightSpecs : ['']);
     setCatFieldErrors({});
     setCategoryModalOpen(true);
@@ -226,16 +312,162 @@ export const CategoriesList: React.FC = () => {
     setCollectionModalOpen(true);
   };
 
+  const handleResetFilters = () => {
+    setSearchInput('');
+    setQueryParams({
+      ...DEFAULT_CATEGORY_QUERY,
+      limit: queryParams.limit,
+    });
+  };
+
+  const handleDismissChip = (key: 'search' | 'status' | 'hasProducts') => {
+    if (key === 'search') {
+      setSearchInput('');
+    }
+    setQueryParams((prev) => ({
+      ...prev,
+      [key]: key === 'search' ? '' : 'all',
+      page: 1,
+    }));
+  };
+
+  const formatDate = (iso?: string | null) => {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '—';
+    return d.toLocaleDateString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+  };
+
+  const categoryColumns: Column<Category>[] = [
+    {
+      key: 'name',
+      header: 'Category',
+      render: (cat) => (
+        <div className="flex items-center gap-3 min-w-[200px]">
+          <div className="w-11 h-11 rounded-xl overflow-hidden bg-surface-subtle border border-theme shrink-0 flex items-center justify-center">
+            {cat.heroImage ? (
+              <img
+                src={cat.heroImage}
+                alt={cat.name}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <FolderTree className="w-4 h-4 text-muted" />
+            )}
+          </div>
+          <div className="min-w-0">
+            <div className="font-semibold text-primary font-serif-luxury truncate">
+              {cat.name}
+            </div>
+            {cat.subtitle ? (
+              <div className="text-[11px] text-muted truncate max-w-xs">{cat.subtitle}</div>
+            ) : cat.description ? (
+              <div className="text-[11px] text-muted truncate max-w-xs">{cat.description}</div>
+            ) : null}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'slug',
+      header: 'Slug',
+      render: (cat) => (
+        <span className="text-xs font-mono text-secondary bg-surface-subtle px-2 py-0.5 rounded-md border border-theme">
+          /{cat.slug}
+        </span>
+      ),
+    },
+    {
+      key: 'itemCount',
+      header: 'Products',
+      render: (cat) => (
+        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-primary">
+          <Package className="w-3.5 h-3.5 text-amber-500" />
+          {cat.itemCount ?? 0}
+        </span>
+      ),
+    },
+    {
+      key: 'featuredOrder',
+      header: 'Order',
+      render: (cat) => (
+        <span className="text-xs font-mono text-secondary">{cat.featuredOrder ?? 0}</span>
+      ),
+    },
+    {
+      key: 'isPublished',
+      header: 'Status',
+      render: (cat) => (
+        <StatusBadge status={cat.isPublished !== false ? 'published' : 'draft'} />
+      ),
+    },
+    {
+      key: 'updatedAt',
+      header: 'Updated',
+      render: (cat) => (
+        <span className="text-xs text-muted whitespace-nowrap">
+          {formatDate(cat.updatedAt || cat.createdAt)}
+        </span>
+      ),
+    },
+    {
+      key: 'actions',
+      header: <span className="sr-only">Actions</span>,
+      className: 'text-right',
+      render: (cat) =>
+        canManage ? (
+          <div className="flex items-center justify-end gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={(e) => {
+                e.stopPropagation();
+                openEditCategory(cat);
+              }}
+              leftIcon={<Edit2 className="w-3.5 h-3.5" />}
+            >
+              Edit
+            </Button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setDeleteCategoryTarget(cat);
+              }}
+              className="p-1.5 text-muted hover:text-rose-500 rounded-lg cursor-pointer transition-colors"
+              title={`Delete ${cat.name}`}
+              aria-label={`Delete ${cat.name}`}
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </div>
+        ) : (
+          <span className="text-[11px] text-muted">View only</span>
+        ),
+    },
+  ];
+
   return (
     <div className="space-y-6">
-      {/* Top Header & Tabs */}
+      {/* Top Header & Primary Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold font-serif-luxury text-primary">
-            Categories & Capsules
-          </h1>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-2xl font-bold font-serif-luxury text-primary">
+              Categories & Capsules
+            </h1>
+            {activeTab === 'categories' && (
+              <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-surface-subtle border border-theme text-secondary">
+                {pagination.totalCount} {pagination.totalCount === 1 ? 'category' : 'categories'}
+              </span>
+            )}
+          </div>
           <p className="text-xs text-muted mt-0.5">
-            Organize Italian outerwear classifications and seasonal runway lookbooks
+            Browse, search, filter, and organize garment classifications and seasonal capsules
           </p>
         </div>
 
@@ -248,37 +480,39 @@ export const CategoriesList: React.FC = () => {
             title="Refresh categories & collections"
           />
 
-          {activeTab === 'categories' ? (
-            <Button
-              variant="primary"
-              size="md"
-              onClick={() => {
-                resetCategoryForm();
-                setCategoryModalOpen(true);
-              }}
-              leftIcon={<Plus className="w-4 h-4" />}
-            >
-              New Category
-            </Button>
-          ) : (
-            <Button
-              variant="primary"
-              size="md"
-              onClick={() => {
-                resetCollectionForm();
-                setCollectionModalOpen(true);
-              }}
-              leftIcon={<Plus className="w-4 h-4" />}
-            >
-              New Collection
-            </Button>
-          )}
+          {canManage &&
+            (activeTab === 'categories' ? (
+              <Button
+                variant="primary"
+                size="md"
+                onClick={() => {
+                  resetCategoryForm();
+                  setCategoryModalOpen(true);
+                }}
+                leftIcon={<Plus className="w-4 h-4" />}
+              >
+                Add Category
+              </Button>
+            ) : (
+              <Button
+                variant="primary"
+                size="md"
+                onClick={() => {
+                  resetCollectionForm();
+                  setCollectionModalOpen(true);
+                }}
+                leftIcon={<Plus className="w-4 h-4" />}
+              >
+                New Collection
+              </Button>
+            ))}
         </div>
       </div>
 
       {/* Tabs */}
       <div className="flex items-center gap-2 border-b border-theme pb-2">
         <button
+          type="button"
           onClick={() => setActiveTab('categories')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer ${
             activeTab === 'categories'
@@ -287,10 +521,11 @@ export const CategoriesList: React.FC = () => {
           }`}
         >
           <FolderTree className="w-4 h-4" />
-          Garment Categories ({categories?.length || 0})
+          Categories ({pagination.totalCount})
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('collections')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer ${
             activeTab === 'collections'
@@ -305,91 +540,233 @@ export const CategoriesList: React.FC = () => {
 
       {/* Categories View */}
       {activeTab === 'categories' && (
-        isCategoriesLoading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <GridCardSkeleton key={i} />
-            ))}
-          </div>
-        ) : categories?.length === 0 ? (
-          <div className="py-16 text-center rounded-2xl bg-surface border border-theme p-6">
-            <FolderTree className="w-12 h-12 text-muted mx-auto mb-3" />
-            <h3 className="text-base font-semibold text-primary font-serif-luxury">No categories created</h3>
-            <p className="text-xs text-muted mt-1">Create your first garment category above.</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {categories?.map((cat) => (
-              <div
-                key={cat.id}
-                className="rounded-2xl bg-surface border border-theme overflow-hidden shadow-xs flex flex-col group hover:border-amber-500/30 transition-all"
-              >
-                <div className="h-36 relative overflow-hidden bg-surface-subtle">
-                  <img
-                    src={cat.heroImage || 'https://images.unsplash.com/photo-1551028719-00167b16eac5?w=500&auto=format'}
-                    alt={cat.name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex items-end p-4">
-                    <div>
-                      <span className="text-[10px] font-mono tracking-widest text-amber-400 uppercase font-semibold">
-                        /{cat.slug}
-                      </span>
-                      <h3 className="text-base font-bold font-serif-luxury text-white">
-                        {cat.name}
-                      </h3>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="p-4 flex-1 flex flex-col justify-between space-y-4">
-                  <div className="space-y-1.5">
-                    {cat.subtitle && <p className="text-xs text-primary font-medium">{cat.subtitle}</p>}
-                    {cat.description && (
-                      <p className="text-xs text-muted leading-relaxed line-clamp-2">{cat.description}</p>
-                    )}
-                    {cat.highlightSpecs && cat.highlightSpecs.length > 0 && (
-                      <div className="flex flex-wrap gap-1 pt-1">
-                        {cat.highlightSpecs.map((spec, idx) => (
-                          <span
-                            key={idx}
-                            className="text-[10px] px-2 py-0.5 rounded-md bg-surface-subtle text-secondary font-mono"
-                          >
-                            {spec}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="pt-3 border-t border-theme flex items-center justify-between">
-                    <StatusBadge status={cat.isPublished ? 'published' : 'draft'} />
-                    <div className="flex items-center gap-1">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => openEditCategory(cat)}
-                        leftIcon={<Edit2 className="w-3.5 h-3.5" />}
-                      >
-                        Edit
-                      </Button>
-                      <button
-                        onClick={() => setDeleteCategoryTarget(cat)}
-                        className="p-1.5 text-muted hover:text-rose-500 rounded-lg cursor-pointer"
-                        title="Delete category"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
+        <div className="space-y-4">
+          {/* Search & Filters Toolbar */}
+          <div className="p-4 rounded-2xl bg-surface border border-theme shadow-xs space-y-3">
+            <div className="flex flex-col lg:flex-row gap-3">
+              {/* Debounced Search Input */}
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Input
+                  type="search"
+                  aria-label="Search categories"
+                  placeholder="Search categories by name, slug, or description..."
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  className="pl-9 pr-8 h-9 text-xs"
+                />
+                {searchInput && (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => {
+                      setSearchInput('');
+                      setQueryParams((prev) => ({ ...prev, search: '', page: 1 }));
+                    }}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-primary"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
-            ))}
+
+              {/* Mobile Filters Toggle */}
+              <div className="flex items-center justify-between lg:hidden">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setMobileFiltersOpen((prev) => !prev)}
+                  leftIcon={<SlidersHorizontal className="w-3.5 h-3.5" />}
+                >
+                  Filters {activeFilterChips.length > 0 ? `(${activeFilterChips.length})` : ''}
+                </Button>
+                {activeFilterChips.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleResetFilters}
+                    leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
+                  >
+                    Clear
+                  </Button>
+                )}
+              </div>
+
+              {/* Filter & Sort Controls */}
+              <div
+                className={`${
+                  mobileFiltersOpen ? 'grid' : 'hidden'
+                } lg:flex grid-cols-1 sm:grid-cols-2 items-center gap-2.5`}
+              >
+                <Select
+                  aria-label="Filter by status"
+                  value={queryParams.status}
+                  onChange={(e) =>
+                    setQueryParams((prev) => ({
+                      ...prev,
+                      status: e.target.value as Required<CategoryQueryParams>['status'],
+                      page: 1,
+                    }))
+                  }
+                  options={[
+                    { value: 'all', label: 'Status: All' },
+                    { value: 'published', label: 'Published' },
+                    { value: 'draft', label: 'Draft' },
+                  ]}
+                  className="h-9 text-xs min-w-[140px]"
+                />
+
+                <Select
+                  aria-label="Filter by product association"
+                  value={queryParams.hasProducts}
+                  onChange={(e) =>
+                    setQueryParams((prev) => ({
+                      ...prev,
+                      hasProducts: e.target.value as Required<CategoryQueryParams>['hasProducts'],
+                      page: 1,
+                    }))
+                  }
+                  options={[
+                    { value: 'all', label: 'Products: All' },
+                    { value: 'with_products', label: 'With Products' },
+                    { value: 'without_products', label: 'Without Products' },
+                  ]}
+                  className="h-9 text-xs min-w-[160px]"
+                />
+
+                <Select
+                  aria-label="Sort categories by"
+                  value={queryParams.sortBy}
+                  onChange={(e) =>
+                    setQueryParams((prev) => ({
+                      ...prev,
+                      sortBy: e.target.value as Required<CategoryQueryParams>['sortBy'],
+                      page: 1,
+                    }))
+                  }
+                  options={[
+                    { value: 'featuredOrder', label: 'Sort: Display Order' },
+                    { value: 'name', label: 'Sort: Name' },
+                    { value: 'createdAt', label: 'Sort: Created Date' },
+                    { value: 'updatedAt', label: 'Sort: Updated Date' },
+                  ]}
+                  className="h-9 text-xs min-w-[170px]"
+                />
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    setQueryParams((prev) => ({
+                      ...prev,
+                      sortOrder: prev.sortOrder === 'asc' ? 'desc' : 'asc',
+                      page: 1,
+                    }))
+                  }
+                  leftIcon={<ArrowUpDown className="w-3.5 h-3.5" />}
+                  className="h-9 whitespace-nowrap"
+                  title="Toggle sort direction"
+                >
+                  {queryParams.sortOrder === 'asc' ? 'Asc' : 'Desc'}
+                </Button>
+
+                {activeFilterChips.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleResetFilters}
+                    leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
+                    className="hidden lg:inline-flex h-9 whitespace-nowrap"
+                  >
+                    Reset
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {/* Active Filter Chips */}
+            {activeFilterChips.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-theme">
+                <span className="text-[11px] text-muted font-medium">Active filters:</span>
+                {activeFilterChips.map((chip) => (
+                  <button
+                    key={chip.key}
+                    type="button"
+                    onClick={() => handleDismissChip(chip.key)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-amber-500/10 text-amber-500 border border-amber-500/20 hover:bg-amber-500/20 transition-colors cursor-pointer"
+                  >
+                    <span>{chip.label}</span>
+                    <X className="w-3 h-3" />
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-        )
+
+          {/* API Error State */}
+          {isCategoriesError && (
+            <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 text-xs text-rose-400">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>
+                  {parseApiError(categoriesError, 'Failed to load categories.').message}
+                </span>
+              </div>
+              <Button variant="outline" size="sm" onClick={() => refetchCategories()}>
+                Retry
+              </Button>
+            </div>
+          )}
+
+          {/* Responsive Category Table with Server Pagination */}
+          <DataTable
+            columns={categoryColumns}
+            data={categories}
+            isLoading={isCategoriesLoading}
+            pagination={pagination}
+            onPageChange={(nextPage) =>
+              setQueryParams((prev) => ({ ...prev, page: nextPage }))
+            }
+            onLimitChange={(nextLimit) =>
+              setQueryParams((prev) => ({ ...prev, limit: nextLimit, page: 1 }))
+            }
+            emptyIcon={FolderTree}
+            emptyTitle={
+              activeFilterChips.length > 0
+                ? 'No categories match your filters'
+                : 'No categories created yet'
+            }
+            emptyDescription={
+              activeFilterChips.length > 0
+                ? 'Try adjusting or clearing your search query and active filters.'
+                : 'Create your first garment category to organize the catalog.'
+            }
+            emptyActionText={
+              activeFilterChips.length > 0
+                ? 'Clear Filters'
+                : canManage
+                  ? 'Add Category'
+                  : undefined
+            }
+            onEmptyAction={
+              activeFilterChips.length > 0
+                ? handleResetFilters
+                : canManage
+                  ? () => {
+                      resetCategoryForm();
+                      setCategoryModalOpen(true);
+                    }
+                  : undefined
+            }
+          />
+        </div>
       )}
 
-      {/* Collections View */}
+      {/* Collections View (Preserved) */}
       {activeTab === 'collections' && (
         isCollectionsLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -400,8 +777,8 @@ export const CategoriesList: React.FC = () => {
         ) : collections?.length === 0 ? (
           <div className="py-16 text-center rounded-2xl bg-surface border border-theme p-6">
             <Sparkles className="w-12 h-12 text-muted mx-auto mb-3" />
-            <h3 className="text-base font-semibold text-primary font-serif-luxury">No capsules created</h3>
-            <p className="text-xs text-muted mt-1">Create your first seasonal capsule collection above.</p>
+            <h3 className="text-base font-semibold text-primary font-serif-luxury">No seasonal capsules</h3>
+            <p className="text-xs text-muted mt-1">Launch your next runway capsule collection above.</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -410,18 +787,23 @@ export const CategoriesList: React.FC = () => {
                 key={col.id}
                 className="rounded-2xl bg-surface border border-theme overflow-hidden shadow-xs flex flex-col group hover:border-amber-500/30 transition-all"
               >
-                <div className="h-40 relative overflow-hidden bg-surface-subtle">
+                <div className="h-36 relative overflow-hidden bg-surface-subtle">
                   <img
                     src={col.heroImage || 'https://images.unsplash.com/photo-1520975954732-35dd22299614?w=500&auto=format'}
                     alt={col.title}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex items-end p-4">
+                  <div className="absolute top-3 left-3">
+                    <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-500 text-zinc-950 shadow-sm">
+                      {col.badge || col.season}
+                    </span>
+                  </div>
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex items-end p-4">
                     <div>
                       <span className="text-[10px] font-mono tracking-widest text-amber-400 uppercase font-semibold">
                         {col.season}
                       </span>
-                      <h3 className="text-base font-bold font-serif-luxury text-white tracking-wide">
+                      <h3 className="text-base font-bold font-serif-luxury text-white">
                         {col.title}
                       </h3>
                     </div>
@@ -430,14 +812,6 @@ export const CategoriesList: React.FC = () => {
 
                 <div className="p-4 flex-1 flex flex-col justify-between space-y-4">
                   <div className="space-y-1.5">
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-mono text-muted">/{col.slug}</span>
-                      {col.badge && (
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 font-semibold uppercase">
-                          {col.badge}
-                        </span>
-                      )}
-                    </div>
                     {col.subtitle && <p className="text-xs text-primary font-medium">{col.subtitle}</p>}
                     {col.description && (
                       <p className="text-xs text-muted leading-relaxed line-clamp-2">{col.description}</p>
@@ -445,24 +819,27 @@ export const CategoriesList: React.FC = () => {
                   </div>
 
                   <div className="pt-3 border-t border-theme flex items-center justify-between">
-                    <StatusBadge status={col.isActive ? 'active' : 'draft'} />
-                    <div className="flex items-center gap-1">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => openEditCollection(col)}
-                        leftIcon={<Edit2 className="w-3.5 h-3.5" />}
-                      >
-                        Edit
-                      </Button>
-                      <button
-                        onClick={() => setDeleteCollectionTarget(col)}
-                        className="p-1.5 text-muted hover:text-rose-500 rounded-lg cursor-pointer"
-                        title="Delete capsule"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
+                    <StatusBadge status={col.isActive ? 'active' : 'inactive'} />
+                    {canManage && (
+                      <div className="flex items-center gap-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => openEditCollection(col)}
+                          leftIcon={<Edit2 className="w-3.5 h-3.5" />}
+                        >
+                          Edit
+                        </Button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteCollectionTarget(col)}
+                          className="p-1.5 text-muted hover:text-rose-500 rounded-lg cursor-pointer"
+                          title="Delete capsule"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -476,7 +853,7 @@ export const CategoriesList: React.FC = () => {
         isOpen={categoryModalOpen}
         onClose={() => setCategoryModalOpen(false)}
         title={editingCategory ? `Edit Category: ${editingCategory.name}` : 'New Category'}
-        subtitle="Manage taxonomy, hero photography, and bullet points"
+        subtitle="Manage taxonomy, display order, visibility, and hero photography"
         maxWidth="lg"
       >
         <form
@@ -486,7 +863,7 @@ export const CategoriesList: React.FC = () => {
           }}
           className="space-y-4"
         >
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FormField label="Category Name" required error={getFieldError(catFieldErrors, 'name')}>
               <Input
                 placeholder="e.g. Aviator & Shearling"
@@ -509,6 +886,24 @@ export const CategoriesList: React.FC = () => {
                 required
               />
             </FormField>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+            <FormField label="Display Order" error={getFieldError(catFieldErrors, 'featuredOrder', 'featured_order')}>
+              <Input
+                type="number"
+                min={0}
+                value={catFeaturedOrder}
+                onChange={(e) => {
+                  setCatFeaturedOrder(Number(e.target.value));
+                  setCatFieldErrors((prev) => clearFieldError(prev, 'featuredOrder', 'featured_order'));
+                }}
+              />
+            </FormField>
+            <div className="flex items-center justify-between p-2.5 rounded-xl border border-theme bg-surface-subtle/40 h-10">
+              <span className="text-xs font-medium text-primary">Published on Storefront</span>
+              <Switch checked={catIsPublished} onChange={setCatIsPublished} />
+            </div>
           </div>
 
           <FormField label="Subtitle" error={getFieldError(catFieldErrors, 'subtitle')}>
@@ -546,7 +941,7 @@ export const CategoriesList: React.FC = () => {
           </FormField>
 
           <div className="flex justify-end gap-3 pt-4 border-t border-theme">
-            <Button variant="outline" size="sm" onClick={() => setCategoryModalOpen(false)}>
+            <Button type="button" variant="outline" size="sm" onClick={() => setCategoryModalOpen(false)}>
               Cancel
             </Button>
             <Button variant="primary" size="sm" type="submit" isLoading={saveCategoryMutation.isPending}>
@@ -655,7 +1050,7 @@ export const CategoriesList: React.FC = () => {
           </FormField>
 
           <div className="flex justify-end gap-3 pt-4 border-t border-theme">
-            <Button variant="outline" size="sm" onClick={() => setCollectionModalOpen(false)}>
+            <Button type="button" variant="outline" size="sm" onClick={() => setCollectionModalOpen(false)}>
               Cancel
             </Button>
             <Button variant="primary" size="sm" type="submit" isLoading={saveCollectionMutation.isPending}>

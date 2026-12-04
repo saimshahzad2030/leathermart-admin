@@ -10,14 +10,19 @@ import { Textarea } from '@/components/forms/Textarea';
 import { Switch } from '@/components/forms/Switch';
 import { FormField } from '@/components/forms/FormField';
 import { useToast } from '@/context/ToastContext';
+import { useAuth } from '@/context/AuthContext';
 import { parseApiError, clearFieldError, getFieldError } from '@/lib/apiErrors';
+import {
+  canEditShippingSettings,
+  parsePkrShippingFromSettings,
+  validateShippingInputs,
+  buildShippingPayload,
+} from '@/lib/shippingSettings';
 import { PlatformBrandingTab } from './components/PlatformBrandingTab';
-import { FooterSettingsTab } from './components/FooterSettingsTab';
 import {
   Sparkles,
   BellRing,
   Truck,
-  Footprints,
   Search,
   Save,
   Plus,
@@ -27,11 +32,12 @@ import {
 
 export const SettingsPage: React.FC = () => {
   const toast = useToast();
+  const { user } = useAuth();
+  const canEditGlobalSettings = canEditShippingSettings(user?.role);
   const queryClient = useQueryClient();
 
-  const [activeTab, setActiveTab] = useState<'branding' | 'announcement' | 'shipping' | 'footer' | 'search'>('branding');
+  const [activeTab, setActiveTab] = useState<'branding' | 'announcement' | 'shipping' | 'search'>('branding');
   const [isBrandingDirty, setIsBrandingDirty] = useState(false);
-  const [isFooterDirty, setIsFooterDirty] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [formError, setFormError] = useState('');
 
@@ -45,15 +51,6 @@ export const SettingsPage: React.FC = () => {
     queryFn: () => settingsApi.getSettings(),
   });
 
-  const {
-    data: menus,
-    isFetching: isMenusFetching,
-    refetch: refetchMenus,
-  } = useQuery({
-    queryKey: ['admin-mega-menus'],
-    queryFn: () => settingsApi.getNavigation(),
-  });
-
   // Announcement state
   const [announcementEnabled, setAnnouncementEnabled] = useState(true);
   const [announcementBadge, setAnnouncementBadge] = useState('AuraAdorn');
@@ -62,9 +59,11 @@ export const SettingsPage: React.FC = () => {
   const [announcementLinkHref, setAnnouncementLinkHref] = useState('/customize');
   const [countryNotice, setCountryNotice] = useState('IT • DE • FR • CH • UK');
 
-  // Shipping state
+  // Shipping state (EUR & PKR)
   const [freeShippingThreshold, setFreeShippingThreshold] = useState<number>(250);
   const [standardShippingCost, setStandardShippingCost] = useState<number>(15);
+  const [freeShippingThresholdPkr, setFreeShippingThresholdPkr] = useState<string>('');
+  const [standardShippingCostPkr, setStandardShippingCostPkr] = useState<string>('');
   const [countries, setCountries] = useState<Array<{ code: string; name: string; rate: number; days: string }>>([]);
 
   // Search Keywords state
@@ -83,8 +82,11 @@ export const SettingsPage: React.FC = () => {
         setCountryNotice(settings.announcement.countryNotice || '');
       }
       if (settings.shipping) {
-        setFreeShippingThreshold(settings.shipping.freeShippingThreshold || 250);
-        setStandardShippingCost(settings.shipping.standardShippingCost || 15);
+        setFreeShippingThreshold(settings.shipping.freeShippingThreshold ?? 250);
+        setStandardShippingCost(settings.shipping.standardShippingCost ?? 15);
+        const parsedPkr = parsePkrShippingFromSettings(settings.shipping);
+        setFreeShippingThresholdPkr(parsedPkr.freeShippingThresholdPkr);
+        setStandardShippingCostPkr(parsedPkr.standardShippingCostPkr);
         setCountries(settings.shipping.countries || []);
       }
       if (settings.searchKeywords) {
@@ -96,6 +98,24 @@ export const SettingsPage: React.FC = () => {
   // Save Settings Mutation (for announcement and shipping)
   const saveSettingsMutation = useMutation({
     mutationFn: async () => {
+      if (!canEditGlobalSettings) {
+        throw new Error('Your role has read-only access to shipping and global store settings.');
+      }
+
+      const validationErrors = validateShippingInputs({
+        freeShippingThreshold: Number(freeShippingThreshold),
+        standardShippingCost: Number(standardShippingCost),
+        freeShippingThresholdPkr,
+        standardShippingCostPkr,
+      });
+
+      if (Object.keys(validationErrors).length > 0) {
+        setFieldErrors(validationErrors);
+        const firstMsg = Object.values(validationErrors)[0]?.[0] || 'Please fix highlighted shipping errors.';
+        setFormError(firstMsg);
+        throw new Error(firstMsg);
+      }
+
       const payload: Partial<SiteSetting> = {
         announcement: {
           enabled: announcementEnabled,
@@ -105,11 +125,13 @@ export const SettingsPage: React.FC = () => {
           linkHref: announcementLinkHref,
           countryNotice,
         },
-        shipping: {
+        shipping: buildShippingPayload({
           freeShippingThreshold: Number(freeShippingThreshold),
           standardShippingCost: Number(standardShippingCost),
           countries,
-        },
+          freeShippingThresholdPkr,
+          standardShippingCostPkr,
+        }),
       };
 
       return settingsApi.updateSettings(payload);
@@ -155,16 +177,10 @@ export const SettingsPage: React.FC = () => {
     setKeywords(keywords.filter((_, i) => i !== index));
   };
 
-  const handleTabChange = (tab: 'branding' | 'announcement' | 'shipping' | 'footer' | 'search') => {
+  const handleTabChange = (tab: 'branding' | 'announcement' | 'shipping' | 'search') => {
     if (activeTab === 'branding' && tab !== 'branding' && isBrandingDirty) {
       const confirmLeave = window.confirm(
         'You have unsaved changes in Platform Branding. Are you sure you want to discard them and leave this tab?'
-      );
-      if (!confirmLeave) return;
-    }
-    if (activeTab === 'footer' && tab !== 'footer' && isFooterDirty) {
-      const confirmLeave = window.confirm(
-        'You have unsaved changes in Footer Settings. Are you sure you want to discard them and leave this tab?'
       );
       if (!confirmLeave) return;
     }
@@ -189,16 +205,14 @@ export const SettingsPage: React.FC = () => {
             onRefresh={async () => {
               await Promise.allSettled([
                 refetchSettings(),
-                refetchMenus(),
                 queryClient.invalidateQueries({ queryKey: ['admin-branding'] }),
-                queryClient.invalidateQueries({ queryKey: ['admin-footer'] }),
               ]);
             }}
-            isRefreshing={isSettingsFetching || isMenusFetching}
+            isRefreshing={isSettingsFetching}
             title="Refresh store configuration"
           />
 
-          {activeTab !== 'branding' && activeTab !== 'footer' && (
+          {activeTab !== 'branding' && (
             <Button
               variant="primary"
               size="md"
@@ -210,7 +224,11 @@ export const SettingsPage: React.FC = () => {
                 }
               }}
               isLoading={saveSettingsMutation.isPending || saveKeywordsMutation.isPending}
-              disabled={saveSettingsMutation.isPending || saveKeywordsMutation.isPending}
+              disabled={
+                saveSettingsMutation.isPending ||
+                saveKeywordsMutation.isPending ||
+                ((activeTab === 'shipping' || activeTab === 'announcement') && !canEditGlobalSettings)
+              }
               leftIcon={<Save className="w-4 h-4" />}
             >
               Save Settings
@@ -254,19 +272,7 @@ export const SettingsPage: React.FC = () => {
           }`}
         >
           <Truck className="w-4 h-4" />
-          European Shipping
-        </button>
-
-        <button
-          onClick={() => handleTabChange('footer')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer ${
-            activeTab === 'footer'
-              ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20'
-              : 'text-muted hover:text-primary hover:bg-surface-hover'
-          }`}
-        >
-          <Footprints className="w-4 h-4" />
-          Footer & Navigation
+          Regional Shipping
         </button>
 
         <button
@@ -294,11 +300,7 @@ export const SettingsPage: React.FC = () => {
         <PlatformBrandingTab onDirtyChange={setIsBrandingDirty} />
       )}
 
-      {activeTab === 'footer' && (
-        <FooterSettingsTab onDirtyChange={setIsFooterDirty} />
-      )}
-
-      {isLoading && activeTab !== 'branding' && activeTab !== 'footer' ? (
+      {isLoading && activeTab !== 'branding' ? (
         <FormSettingsSkeleton />
       ) : (
         <>
@@ -374,31 +376,112 @@ export const SettingsPage: React.FC = () => {
             </div>
           )}
 
-          {/* Tab: European Shipping */}
+          {/* Tab: Regional Shipping (EUR & PKR) */}
           {activeTab === 'shipping' && (
             <div className="p-6 rounded-2xl bg-surface border border-theme shadow-xs space-y-6 max-w-3xl">
-              <div className="grid grid-cols-2 gap-4">
-                <FormField label="Free Delivery Threshold (€ EUR)" error={getFieldError(fieldErrors, 'freeShippingThreshold', 'free_shipping_threshold', 'shipping.freeShippingThreshold')}>
-                  <Input
-                    type="number"
-                    value={freeShippingThreshold}
-                    onChange={(e) => {
-                      setFreeShippingThreshold(Number(e.target.value));
-                      setFieldErrors((prev) => clearFieldError(prev, 'freeShippingThreshold', 'free_shipping_threshold', 'shipping.freeShippingThreshold'));
-                    }}
-                  />
-                </FormField>
+              <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-300">
+                Shipping-Inclusive Pricing Active: All product prices include delivery costs across EUR and PKR markets. Separate shipping fees are never added at checkout; these legacy fields are retained for backward compatibility only.
+              </div>
+              {!canEditGlobalSettings && (
+                <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-400">
+                  Read-only access: only Super Admins and Store Managers can modify shipping settings.
+                </div>
+              )}
 
-                <FormField label="Standard Shipping Cost (€ EUR)" error={getFieldError(fieldErrors, 'standardShippingCost', 'standard_shipping_cost', 'shipping.standardShippingCost')}>
-                  <Input
-                    type="number"
-                    value={standardShippingCost}
-                    onChange={(e) => {
-                      setStandardShippingCost(Number(e.target.value));
-                      setFieldErrors((prev) => clearFieldError(prev, 'standardShippingCost', 'standard_shipping_cost', 'shipping.standardShippingCost'));
-                    }}
-                  />
-                </FormField>
+              <div className="space-y-4">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-secondary border-b border-theme pb-2">
+                  European Shipping Configuration (€ EUR)
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <FormField label="Free Delivery Threshold (€ EUR)" error={getFieldError(fieldErrors, 'freeShippingThreshold', 'free_shipping_threshold', 'shipping.freeShippingThreshold')}>
+                    <Input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      disabled={!canEditGlobalSettings}
+                      value={freeShippingThreshold}
+                      onChange={(e) => {
+                        setFreeShippingThreshold(Number(e.target.value));
+                        setFieldErrors((prev) => clearFieldError(prev, 'freeShippingThreshold', 'free_shipping_threshold', 'shipping.freeShippingThreshold'));
+                      }}
+                    />
+                  </FormField>
+
+                  <FormField label="Standard Shipping Cost (€ EUR)" error={getFieldError(fieldErrors, 'standardShippingCost', 'standard_shipping_cost', 'shipping.standardShippingCost')}>
+                    <Input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      disabled={!canEditGlobalSettings}
+                      value={standardShippingCost}
+                      onChange={(e) => {
+                        setStandardShippingCost(Number(e.target.value));
+                        setFieldErrors((prev) => clearFieldError(prev, 'standardShippingCost', 'standard_shipping_cost', 'shipping.standardShippingCost'));
+                      }}
+                    />
+                  </FormField>
+                </div>
+              </div>
+
+              {/* Pakistan / PKR Shipping Configuration */}
+              <div className="space-y-4 pt-2 border-t border-theme">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-theme">
+                  <div>
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-secondary">
+                      Pakistan Shipping Configuration (Rs. PKR)
+                    </h3>
+                    <p className="text-[11px] text-muted mt-0.5">
+                      Optional legacy reference only — PKR checkout uses shipping-inclusive product prices and does not require these fields.
+                    </p>
+                  </div>
+                  {(freeShippingThresholdPkr.trim() === '' || standardShippingCostPkr.trim() === '') ? (
+                    <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-white/5 text-secondary border border-theme">
+                      Shipping Included
+                    </span>
+                  ) : (
+                    <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                      Saved (Legacy)
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <FormField
+                    label="Free Delivery Threshold (Rs. PKR)"
+                    error={getFieldError(fieldErrors, 'freeShippingThresholdPkr', 'shipping.pkr.freeShippingThreshold')}
+                  >
+                    <Input
+                      type="number"
+                      min="0"
+                      step="1"
+                      placeholder="Not configured"
+                      disabled={!canEditGlobalSettings}
+                      value={freeShippingThresholdPkr}
+                      onChange={(e) => {
+                        setFreeShippingThresholdPkr(e.target.value);
+                        setFieldErrors((prev) => clearFieldError(prev, 'freeShippingThresholdPkr', 'shipping.pkr.freeShippingThreshold'));
+                      }}
+                    />
+                  </FormField>
+
+                  <FormField
+                    label="Standard Shipping Cost (Rs. PKR)"
+                    error={getFieldError(fieldErrors, 'standardShippingCostPkr', 'shipping.pkr.standardShippingCost')}
+                  >
+                    <Input
+                      type="number"
+                      min="0"
+                      step="1"
+                      placeholder="Not configured"
+                      disabled={!canEditGlobalSettings}
+                      value={standardShippingCostPkr}
+                      onChange={(e) => {
+                        setStandardShippingCostPkr(e.target.value);
+                        setFieldErrors((prev) => clearFieldError(prev, 'standardShippingCostPkr', 'shipping.pkr.standardShippingCost'));
+                      }}
+                    />
+                  </FormField>
+                </div>
               </div>
 
               <div className="space-y-3 pt-2">
@@ -410,6 +493,7 @@ export const SettingsPage: React.FC = () => {
                     type="button"
                     variant="outline"
                     size="sm"
+                    disabled={!canEditGlobalSettings}
                     onClick={() =>
                       setCountries([
                         ...countries,
@@ -429,6 +513,7 @@ export const SettingsPage: React.FC = () => {
                     <div className="w-20">
                       <Input
                         placeholder="Code (e.g. IT)"
+                        disabled={!canEditGlobalSettings}
                         value={c.code}
                         onChange={(e) => {
                           const copy = [...countries];
@@ -441,6 +526,7 @@ export const SettingsPage: React.FC = () => {
                     <div className="flex-1">
                       <Input
                         placeholder="Country Name"
+                        disabled={!canEditGlobalSettings}
                         value={c.name}
                         onChange={(e) => {
                           const copy = [...countries];
@@ -454,6 +540,7 @@ export const SettingsPage: React.FC = () => {
                       <Input
                         type="number"
                         placeholder="Rate (€)"
+                        disabled={!canEditGlobalSettings}
                         value={c.rate}
                         onChange={(e) => {
                           const copy = [...countries];
@@ -466,6 +553,7 @@ export const SettingsPage: React.FC = () => {
                     <div className="w-40">
                       <Input
                         placeholder="e.g. 1–2 days"
+                        disabled={!canEditGlobalSettings}
                         value={c.days}
                         onChange={(e) => {
                           const copy = [...countries];
@@ -477,8 +565,9 @@ export const SettingsPage: React.FC = () => {
                     </div>
                     <button
                       type="button"
+                      disabled={!canEditGlobalSettings}
                       onClick={() => setCountries(countries.filter((_, idx) => idx !== i))}
-                      className="p-1 text-muted hover:text-rose-500"
+                      className="p-1 text-muted hover:text-rose-500 disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>

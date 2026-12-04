@@ -95,13 +95,15 @@ export interface ProductRegionalPrice {
   updatedAt?: string;
 }
 
+export type ProductImageType = 'front' | 'back' | 'detail' | 'editorial' | 'perspective';
+
 export interface ProductImage {
   id?: string;
   url: string;
   alt?: string;
   isPrimary?: boolean;
   isHover?: boolean;
-  type?: string;
+  type?: ProductImageType;
   sortOrder?: number;
 }
 
@@ -212,6 +214,7 @@ export interface Category {
   seoDescription?: string;
   isPublished?: boolean;
   createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface Collection {
@@ -415,6 +418,12 @@ export interface SiteSetting {
   shipping: {
     freeShippingThreshold: number;
     standardShippingCost: number;
+    freeShippingThresholdPkr?: number;
+    standardShippingCostPkr?: number;
+    pkr?: {
+      freeShippingThreshold: number;
+      standardShippingCost: number;
+    };
     countries: Array<{
       code: string;
       name: string;
