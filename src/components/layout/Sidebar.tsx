@@ -116,36 +116,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const sidebarContent = (
     <div className="flex flex-col h-full bg-surface border-r border-theme select-none">
       {/* Brand Header */}
-      <div className="h-16 px-4 flex items-center justify-between border-b border-theme shrink-0">
+      <div className="h-auto py-4 px-4 flex items-center justify-between border-b border-theme shrink-0">
         <NavLink to="/" className="flex items-center gap-3 overflow-hidden">
-          {activeLogo && !logoError ? (
-            <div className="w-9 h-9 rounded-xl bg-surface-subtle border border-theme flex items-center justify-center shrink-0 shadow-xs overflow-hidden p-1">
+
+          {!isCollapsed && (
+            <div className="flex flex-col truncate ">
               <img
-                src={activeLogo}
+                src={activeLogo || ''}
                 alt={branding.platformName || 'Brand Logo'}
-                className="w-full h-full object-contain"
+                className="w-full h-auto max-w-6/12 object-contain"
                 onError={() => setLogoError(true)}
               />
-            </div>
-          ) : branding.platformShortName ? (
-            <div className="w-9 h-9 rounded-xl bg-zinc-950 border border-amber-500/30 flex items-center justify-center shrink-0 shadow-xs">
-              <span className="font-serif-luxury font-bold text-amber-500 text-sm">
-                {branding.platformShortName}
-              </span>
-            </div>
-          ) : (
-            <div className="w-9 h-9 rounded-xl bg-zinc-950 border border-amber-500/30 flex items-center justify-center shrink-0 shadow-xs">
-              <ShieldCheck className="w-5 h-5 text-amber-500" />
-            </div>
-          )}
-          {!isCollapsed && (
-            <div className="flex flex-col truncate">
-              {branding.platformName ? (
-                <span className="font-serif-luxury font-bold text-sm tracking-wider text-primary truncate">
-                  {branding.platformName.toUpperCase()}
-                </span>
-              ) : null}
-              <span className="text-[10px] tracking-widest text-muted uppercase font-mono">
+              <span className="ml-2 mt-1 text-[10px] tracking-widest text-muted uppercase font-mono ">
                 Executive Admin
               </span>
             </div>

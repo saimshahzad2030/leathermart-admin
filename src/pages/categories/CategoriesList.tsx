@@ -359,7 +359,7 @@ export const CategoriesList: React.FC = () => {
               <FolderTree className="w-4 h-4 text-muted" />
             )}
           </div>
-          <div className="min-w-0">
+          <div className="max-w-[200px]">
             <div className="font-semibold text-primary font-serif-luxury truncate">
               {cat.name}
             </div>
@@ -405,15 +405,7 @@ export const CategoriesList: React.FC = () => {
         <StatusBadge status={cat.isPublished !== false ? 'published' : 'draft'} />
       ),
     },
-    {
-      key: 'updatedAt',
-      header: 'Updated',
-      render: (cat) => (
-        <span className="text-xs text-muted whitespace-nowrap">
-          {formatDate(cat.updatedAt || cat.createdAt)}
-        </span>
-      ),
-    },
+
     {
       key: 'actions',
       header: <span className="sr-only">Actions</span>,
@@ -452,7 +444,7 @@ export const CategoriesList: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-w-7xl ">
       {/* Top Header & Primary Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -514,11 +506,10 @@ export const CategoriesList: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab('categories')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer ${
-            activeTab === 'categories'
-              ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20'
-              : 'text-muted hover:text-primary hover:bg-surface-hover'
-          }`}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer ${activeTab === 'categories'
+            ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20'
+            : 'text-muted hover:text-primary hover:bg-surface-hover'
+            }`}
         >
           <FolderTree className="w-4 h-4" />
           Categories ({pagination.totalCount})
@@ -527,11 +518,10 @@ export const CategoriesList: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab('collections')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer ${
-            activeTab === 'collections'
-              ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20'
-              : 'text-muted hover:text-primary hover:bg-surface-hover'
-          }`}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer ${activeTab === 'collections'
+            ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20'
+            : 'text-muted hover:text-primary hover:bg-surface-hover'
+            }`}
         >
           <Sparkles className="w-4 h-4" />
           Seasonal Capsules ({collections?.length || 0})
@@ -596,9 +586,8 @@ export const CategoriesList: React.FC = () => {
 
               {/* Filter & Sort Controls */}
               <div
-                className={`${
-                  mobileFiltersOpen ? 'grid' : 'hidden'
-                } lg:flex grid-cols-1 sm:grid-cols-2 items-center gap-2.5`}
+                className={`${mobileFiltersOpen ? 'grid' : 'hidden'
+                  } lg:flex grid-cols-1 sm:grid-cols-2 items-center gap-2.5`}
               >
                 <Select
                   aria-label="Filter by status"
@@ -757,9 +746,9 @@ export const CategoriesList: React.FC = () => {
                 ? handleResetFilters
                 : canManage
                   ? () => {
-                      resetCategoryForm();
-                      setCategoryModalOpen(true);
-                    }
+                    resetCategoryForm();
+                    setCategoryModalOpen(true);
+                  }
                   : undefined
             }
           />
