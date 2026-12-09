@@ -21,6 +21,7 @@ import { CommissionList } from '@/pages/commissions/CommissionList';
 import { ContactMessagesList } from '@/pages/contact-messages/ContactMessagesList';
 import { BespokeStudioOptions } from '@/pages/bespoke-studio/BespokeStudioOptions';
 import { TestimonialsList } from '@/pages/cms/TestimonialsList';
+import { LandingPageStudio } from '@/pages/cms/LandingPageStudio';
 import { MediaLibrary } from '@/pages/media/MediaLibrary';
 import { OrdersList } from '@/pages/orders/OrdersList';
 import { OrderDetail } from '@/pages/orders/OrderDetail';
@@ -58,6 +59,7 @@ export const App: React.FC = () => {
                     <Route path="/commissions" element={<CommissionList />} />
                     <Route path="/bespoke-studio" element={<BespokeStudioOptions />} />
                     <Route path="/testimonials" element={<TestimonialsList />} />
+            <Route path="/landing-page" element={<LandingPageStudio />} />
                     <Route path="/media" element={<MediaLibrary />} />
                     <Route path="/settings" element={<SettingsPage />} />
                     <Route path="/profile" element={<ProfilePage />} />

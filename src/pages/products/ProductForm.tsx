@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { productsApi } from '@/lib/api/products';
+import { ItalianTranslationPanel } from '@/components/cms/ItalianTranslationPanel';
+import { translationsApi } from '@/lib/api/translations';
 import { categoriesApi } from '@/lib/api/categories';
 import { sizesApi } from '@/lib/api/sizes';
 import { colorsApi } from '@/lib/api/colors';
@@ -1443,6 +1445,29 @@ export const ProductForm: React.FC = () => {
             </div>
           </div>
         </div>
+
+        <ItalianTranslationPanel
+          resourceType="product"
+          entityId={id}
+          fields={[
+            { key: 'name', label: 'Product Name' },
+            { key: 'tagline', label: 'Tagline' },
+            { key: 'description', label: 'Description', multiline: true },
+            { key: 'editorialQuote', label: 'Editorial Quote', multiline: true },
+            { key: 'seoTitle', label: 'SEO Title' },
+            { key: 'seoDescription', label: 'SEO Description', multiline: true },
+          ]}
+          englishValues={{
+            name,
+            tagline,
+            description,
+            editorialQuote,
+            seoTitle,
+            seoDescription,
+          }}
+          initialItValues={(existingProduct as any)?.translationsIt || null}
+          onSaveIt={(content) => translationsApi.saveProductTranslationIt(id!, content)}
+        />
       </form>
 
       {/* Reusable Sizing Management Modal */}

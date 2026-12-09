@@ -19,10 +19,12 @@ import {
   buildShippingPayload,
 } from '@/lib/shippingSettings';
 import { PlatformBrandingTab } from './components/PlatformBrandingTab';
+import { FooterSettingsTab } from './components/FooterSettingsTab';
 import {
   Sparkles,
   BellRing,
   Truck,
+  Footprints,
   Search,
   Save,
   Plus,
@@ -36,8 +38,9 @@ export const SettingsPage: React.FC = () => {
   const canEditGlobalSettings = canEditShippingSettings(user?.role);
   const queryClient = useQueryClient();
 
-  const [activeTab, setActiveTab] = useState<'branding' | 'announcement' | 'shipping' | 'search'>('branding');
+  const [activeTab, setActiveTab] = useState<'branding' | 'announcement' | 'shipping' | 'footer' | 'search'>('branding');
   const [isBrandingDirty, setIsBrandingDirty] = useState(false);
+  const [isFooterDirty, setIsFooterDirty] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [formError, setFormError] = useState('');
 
@@ -177,10 +180,16 @@ export const SettingsPage: React.FC = () => {
     setKeywords(keywords.filter((_, i) => i !== index));
   };
 
-  const handleTabChange = (tab: 'branding' | 'announcement' | 'shipping' | 'search') => {
+  const handleTabChange = (tab: 'branding' | 'announcement' | 'shipping' | 'footer' | 'search') => {
     if (activeTab === 'branding' && tab !== 'branding' && isBrandingDirty) {
       const confirmLeave = window.confirm(
         'You have unsaved changes in Platform Branding. Are you sure you want to discard them and leave this tab?'
+      );
+      if (!confirmLeave) return;
+    }
+    if (activeTab === 'footer' && tab !== 'footer' && isFooterDirty) {
+      const confirmLeave = window.confirm(
+        'You have unsaved changes in Footer Settings. Are you sure you want to discard them and leave this tab?'
       );
       if (!confirmLeave) return;
     }
@@ -206,13 +215,14 @@ export const SettingsPage: React.FC = () => {
               await Promise.allSettled([
                 refetchSettings(),
                 queryClient.invalidateQueries({ queryKey: ['admin-branding'] }),
+                queryClient.invalidateQueries({ queryKey: ['admin-footer'] }),
               ]);
             }}
             isRefreshing={isSettingsFetching}
             title="Refresh store configuration"
           />
 
-          {activeTab !== 'branding' && (
+          {activeTab !== 'branding' && activeTab !== 'footer' && (
             <Button
               variant="primary"
               size="md"
@@ -276,6 +286,18 @@ export const SettingsPage: React.FC = () => {
         </button>
 
         <button
+          onClick={() => handleTabChange('footer')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer ${
+            activeTab === 'footer'
+              ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20'
+              : 'text-muted hover:text-primary hover:bg-surface-hover'
+          }`}
+        >
+          <Footprints className="w-4 h-4" />
+          Footer & Navigation
+        </button>
+
+        <button
           onClick={() => handleTabChange('search')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer ${
             activeTab === 'search'
@@ -300,7 +322,11 @@ export const SettingsPage: React.FC = () => {
         <PlatformBrandingTab onDirtyChange={setIsBrandingDirty} />
       )}
 
-      {isLoading && activeTab !== 'branding' ? (
+      {activeTab === 'footer' && (
+        <FooterSettingsTab onDirtyChange={setIsFooterDirty} />
+      )}
+
+      {isLoading && activeTab !== 'branding' && activeTab !== 'footer' ? (
         <FormSettingsSkeleton />
       ) : (
         <>

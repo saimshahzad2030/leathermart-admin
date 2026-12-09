@@ -20,6 +20,8 @@ import { Textarea } from '@/components/forms/Textarea';
 import { Switch } from '@/components/forms/Switch';
 import { FormField } from '@/components/forms/FormField';
 import { ImageUploader } from '@/components/forms/ImageUploader';
+import { ItalianTranslationPanel } from '@/components/cms/ItalianTranslationPanel';
+import { translationsApi } from '@/lib/api/translations';
 import { Modal } from '@/components/common/Modal';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { StatusBadge } from '@/components/common/Badge';
@@ -929,6 +931,27 @@ export const CategoriesList: React.FC = () => {
             />
           </FormField>
 
+          <ItalianTranslationPanel
+            resourceType="category"
+            entityId={editingCategory?.id}
+            fields={[
+              { key: 'name', label: 'Category Name' },
+              { key: 'subtitle', label: 'Subtitle' },
+              { key: 'description', label: 'Description', multiline: true },
+              { key: 'seoTitle', label: 'SEO Title' },
+              { key: 'seoDescription', label: 'SEO Description', multiline: true },
+            ]}
+            englishValues={{
+              name: catName,
+              subtitle: catSubtitle,
+              description: catDescription,
+              seoTitle: '',
+              seoDescription: '',
+            }}
+            initialItValues={(editingCategory as any)?.translationsIt || null}
+            onSaveIt={(content) => translationsApi.saveCategoryTranslationIt(editingCategory!.id, content)}
+          />
+
           <div className="flex justify-end gap-3 pt-4 border-t border-theme">
             <Button type="button" variant="outline" size="sm" onClick={() => setCategoryModalOpen(false)}>
               Cancel
@@ -1037,6 +1060,27 @@ export const CategoriesList: React.FC = () => {
               }}
             />
           </FormField>
+
+          <ItalianTranslationPanel
+            resourceType="category"
+            entityId={editingCategory?.id}
+            fields={[
+              { key: 'name', label: 'Category Name' },
+              { key: 'subtitle', label: 'Subtitle' },
+              { key: 'description', label: 'Description', multiline: true },
+              { key: 'seoTitle', label: 'SEO Title' },
+              { key: 'seoDescription', label: 'SEO Description', multiline: true },
+            ]}
+            englishValues={{
+              name: catName,
+              subtitle: catSubtitle,
+              description: catDescription,
+              seoTitle: '',
+              seoDescription: '',
+            }}
+            initialItValues={(editingCategory as any)?.translationsIt || null}
+            onSaveIt={(content) => translationsApi.saveCategoryTranslationIt(editingCategory!.id, content)}
+          />
 
           <div className="flex justify-end gap-3 pt-4 border-t border-theme">
             <Button type="button" variant="outline" size="sm" onClick={() => setCollectionModalOpen(false)}>

@@ -94,17 +94,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { label: 'Bespoke Studio Options', href: '/bespoke-studio', icon: Sliders },
       ],
     },
-    // {
-    //   title: 'Content & CMS',
-    //   items: [
-    //     { label: 'Client Testimonials', href: '/testimonials', icon: MessageSquareQuote },
-    //   ],
-    // },
+    {
+      title: 'Content & CMS',
+      items: [
+        { label: 'Client Testimonials', href: '/testimonials', icon: MessageSquareQuote },
+      ],
+    },
     {
       title: 'System & Admin',
       items: [
         { label: 'Media Library', href: '/media', icon: Image },
         { label: 'Store Settings', href: '/settings', icon: Settings },
+        ...(hasRole(['super_admin', 'store_manager', 'content_editor'])
+          ? [{ label: 'Landing Page Studio', href: '/landing-page', icon: FileText }]
+          : []),
         // Users page is strictly super_admin only
         ...(hasRole(['super_admin'])
           ? [{ label: 'Staff Accounts', href: '/users', icon: Users }]
