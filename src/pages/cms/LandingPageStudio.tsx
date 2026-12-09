@@ -64,6 +64,7 @@ export const LandingPageStudio: React.FC = () => {
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [previewLocale, setPreviewLocale] = useState<'en' | 'it'>('en');
   const [deleteTarget, setDeleteTarget] = useState<LandingSectionSummary | null>(null);
+  const [publishTarget, setPublishTarget] = useState<LandingSectionSummary | null>(null);
 
   const { data: sections = [], isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ['admin-landing-sections'],
@@ -423,7 +424,7 @@ export const LandingPageStudio: React.FC = () => {
                           <button
                             type="button"
                             disabled={publishMutation.isPending}
-                            onClick={() => publishMutation.mutate(sec.id)}
+                            onClick={() => setPublishTarget(sec)}
                             className="p-1.5 rounded hover:bg-surface-hover text-emerald-400"
                             title="Publish"
                           >
@@ -698,9 +699,49 @@ export const LandingPageStudio: React.FC = () => {
             {isPreviewLoading ? (
               <p className="text-xs text-muted">Loading preview...</p>
             ) : (
-              <pre className="text-xs bg-background p-4 rounded-xl overflow-auto max-h-80 text-primary">
-                {JSON.stringify(previewData?.content || {}, null, 2)}
-              </pre>
+              <div className="space-y-4">
+                <div className="relative rounded-xl overflow-hidden border border-theme bg-[#0D0C0B] p-6 text-[#F7F4EE] space-y-2">
+                  {(previewData?.content?.backgroundImage ||
+                    previewData?.content?.primaryImage ||
+                    previewData?.content?.image ||
+                    previewData?.content?.grainImage) && (
+                    <img
+                      src={
+                        previewData.content.backgroundImage ||
+                        previewData.content.primaryImage ||
+                        previewData.content.image ||
+                        previewData.content.grainImage
+                      }
+                      alt={previewData.title}
+                      className="w-full h-40 object-cover rounded-lg mb-3 opacity-80"
+                    />
+                  )}
+                  {previewData?.content?.eyebrow && (
+                    <p className="text-[10px] uppercase tracking-[0.25em] text-[#C5A47E]">
+                      {previewData.content.eyebrow}
+                    </p>
+                  )}
+                  <h4 className="font-serif text-xl">
+                    {previewData?.content?.title || previewData?.content?.heading || previewData?.title}
+                  </h4>
+                  {(previewData?.content?.subtitle || previewData?.content?.body) && (
+                    <p className="text-xs text-white/70 leading-relaxed">
+                      {previewData.content.subtitle || previewData.content.body}
+                    </p>
+                  )}
+                  {(previewData?.content?.primaryCtaLabel || previewData?.content?.ctaLabel) && (
+                    <span className="inline-block mt-2 px-4 py-1.5 bg-[#C5A47E] text-[#0D0C0B] text-[11px] uppercase tracking-widest font-medium rounded">
+                      {previewData.content.primaryCtaLabel || previewData.content.ctaLabel}
+                    </span>
+                  )}
+                </div>
+                <details className="text-xs">
+                  <summary className="cursor-pointer text-muted hover:text-primary">Raw JSON Payload</summary>
+                  <pre className="mt-2 text-xs bg-background p-3 rounded-xl overflow-auto max-h-48 text-primary">
+                    {JSON.stringify(previewData?.content || {}, null, 2)}
+                  </pre>
+                </details>
+              </div>
             )}
           </div>
         </div>
@@ -714,6 +755,22 @@ export const LandingPageStudio: React.FC = () => {
         message={`Are you sure you want to delete "${deleteTarget?.title}"?`}
         confirmText="Delete"
         isLoading={deleteMutation.isPending}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(publishTarget)}
+        onClose={() => setPublishTarget(null)}
+        onConfirm={() => {
+          if (publishTarget) {
+            publishMutation.mutate(publishTarget.id, {
+              onSuccess: () => setPublishTarget(null),
+            });
+          }
+        }}
+        title="Publish Landing Section"
+        message={`Publish "${publishTarget?.title}" to the live storefront?`}
+        confirmText="Publish"
+        isLoading={publishMutation.isPending}
       />
     </div>
   );
