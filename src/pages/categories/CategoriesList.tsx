@@ -20,7 +20,17 @@ import { Textarea } from '@/components/forms/Textarea';
 import { Switch } from '@/components/forms/Switch';
 import { FormField } from '@/components/forms/FormField';
 import { ImageUploader } from '@/components/forms/ImageUploader';
-import { ItalianTranslationPanel } from '@/components/cms/ItalianTranslationPanel';
+import { BulkCategoryTranslationModal } from '@/components/categories/BulkCategoryTranslationModal';
+import {
+  buildCategoryTranslationSavePayload,
+  computeCategorySourceHashClient,
+  generateCategoryItalianPreview,
+  resolveCategoryTranslationStatus,
+} from '@/lib/categoryTranslationHelpers';
+import {
+  executeCategorySaveWithTranslation,
+  mergeCategoryAutoTranslatedWithExisting,
+} from '@/lib/categorySaveWithTranslation';
 import { translationsApi } from '@/lib/api/translations';
 import { Modal } from '@/components/common/Modal';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -41,6 +51,7 @@ import {
   X,
   AlertCircle,
   Package,
+  Languages,
 } from 'lucide-react';
 
 export const CategoriesList: React.FC = () => {
@@ -114,6 +125,13 @@ export const CategoriesList: React.FC = () => {
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [deleteCategoryTarget, setDeleteCategoryTarget] = useState<Category | null>(null);
+  const [isBulkTranslateModalOpen, setIsBulkTranslateModalOpen] = useState(false);
+  const [failedItCategory, setFailedItCategory] = useState<Category | null>(null);
+  const [failedItError, setFailedItError] = useState<string | null>(null);
+  const [itHashesById, setItHashesById] = useState<Record<string, string>>({});
+  const [savedItById, setSavedItById] = useState<
+    Record<string, { translationsIt: Record<string, string>; itSourceHash: string }>
+  >({});
 
   const [catSlug, setCatSlug] = useState('');
   const [catName, setCatName] = useState('');
@@ -154,7 +172,7 @@ export const CategoriesList: React.FC = () => {
     queryClient.invalidateQueries({ queryKey: ['admin-categories-filter'] });
   };
 
-  // Save Category Mutation
+  // Save Category Mutation (English save + automatic DeepL IT sync on create or source change)
   const saveCategoryMutation = useMutation({
     mutationFn: async () => {
       const payload: Partial<Category> = {
@@ -168,17 +186,65 @@ export const CategoriesList: React.FC = () => {
         highlightSpecs: catHighlightSpecs.filter((s) => s.trim().length > 0),
       };
 
-      if (editingCategory) {
-        return categoriesApi.updateCategory(editingCategory.id, payload);
-      } else {
-        return categoriesApi.createCategory(payload);
-      }
+      const cached = editingCategory ? savedItById[editingCategory.id] : undefined;
+      const previousWithCache: Category | null = editingCategory
+        ? {
+            ...editingCategory,
+            translationsIt: editingCategory.translationsIt ?? cached?.translationsIt ?? null,
+            itSourceHash: editingCategory.itSourceHash ?? cached?.itSourceHash ?? null,
+          }
+        : null;
+
+      return executeCategorySaveWithTranslation({
+        isEdit: Boolean(editingCategory),
+        previousCategory: previousWithCache,
+        payload,
+        englishSnapshotForHash: {
+          name: catName.trim(),
+          subtitle: catSubtitle.trim(),
+          description: catDescription.trim(),
+          seoTitle: editingCategory?.seoTitle || '',
+          seoDescription: editingCategory?.seoDescription || '',
+        },
+        saveEnglishFn: (p) =>
+          editingCategory
+            ? categoriesApi.updateCategory(editingCategory.id, p)
+            : categoriesApi.createCategory(p),
+        generatePreviewFn: translationsApi.generateItalianPreview,
+        saveItalianFn: translationsApi.saveCategoryTranslationIt,
+      });
     },
-    onSuccess: () => {
+    onSuccess: (res) => {
       invalidateCategoryQueries();
-      toast.success(`Category ${editingCategory ? 'updated' : 'created'} successfully.`);
       setCategoryModalOpen(false);
       resetCategoryForm();
+
+      if (res.translationFailed) {
+        setFailedItCategory(res.savedCategory);
+        setFailedItError(res.translationError || 'Italian translation failed');
+        toast.error(
+          `Category '${res.savedCategory.name}' was saved, but Italian translation failed. Retry below or use Translate All Categories.`
+        );
+        return;
+      }
+
+      setFailedItCategory(null);
+      setFailedItError(null);
+      if (res.updatedTranslationsIt && res.updatedItSourceHash) {
+        setSavedItById((prev) => ({
+          ...prev,
+          [res.savedCategory.id]: {
+            translationsIt: res.updatedTranslationsIt!,
+            itSourceHash: res.updatedItSourceHash!,
+          },
+        }));
+      }
+
+      toast.success(
+        res.translationSynced
+          ? `Category '${res.savedCategory.name}' saved and translated to Italian.`
+          : `Category '${res.savedCategory.name}' updated.`
+      );
     },
     onError: (err: any) => {
       const parsed = parseApiError(err, 'Failed to save category.');
@@ -192,6 +258,45 @@ export const CategoriesList: React.FC = () => {
       } else {
         toast.error(parsed.message);
       }
+    },
+  });
+
+  // Retry Italian Translation Mutation for failed post-save recovery
+  const retryCategoryItalianMutation = useMutation({
+    mutationFn: async (target: Category) => {
+      const preview = await generateCategoryItalianPreview(
+        target,
+        translationsApi.generateItalianPreview
+      );
+      const merged = mergeCategoryAutoTranslatedWithExisting({
+        changedEnglishFields: ['name', 'subtitle', 'description', 'seoTitle', 'seoDescription'],
+        generatedPreview: preview.translatedFields,
+        existingTranslationsIt: target.translationsIt || savedItById[target.id]?.translationsIt,
+        hadExistingTranslation: Boolean(target.translationsIt || savedItById[target.id]?.translationsIt),
+      });
+      const payload = buildCategoryTranslationSavePayload(merged);
+      if (Object.keys(payload).length === 0) {
+        throw new Error('No translatable English text found.');
+      }
+      return translationsApi.saveCategoryTranslationIt(target.id, payload);
+    },
+    onSuccess: (saved) => {
+      setSavedItById((prev) => ({
+        ...prev,
+        [saved.id]: {
+          translationsIt: saved.translationsIt,
+          itSourceHash: saved.itSourceHash,
+        },
+      }));
+      setFailedItCategory(null);
+      setFailedItError(null);
+      invalidateCategoryQueries();
+      toast.success('Italian translation saved successfully.');
+    },
+    onError: (err: any) => {
+      const msg = parseApiError(err, 'Failed to retry Italian translation.').message;
+      setFailedItError(msg);
+      toast.error(msg);
     },
   });
 
@@ -344,6 +449,36 @@ export const CategoriesList: React.FC = () => {
     });
   };
 
+  const categoriesWithSavedIt = useMemo(
+    () =>
+      categories.map((cat) => {
+        const cached = savedItById[cat.id];
+        return cached
+          ? {
+              ...cat,
+              translationsIt: cat.translationsIt ?? cached.translationsIt,
+              itSourceHash: cat.itSourceHash ?? cached.itSourceHash,
+            }
+          : cat;
+      }),
+    [categories, savedItById]
+  );
+
+  useEffect(() => {
+    if (categoriesWithSavedIt.length === 0) return;
+    let cancelled = false;
+    Promise.all(
+      categoriesWithSavedIt.map(async (c) => [c.id, await computeCategorySourceHashClient(c)] as const)
+    ).then((entries) => {
+      if (!cancelled) {
+        setItHashesById(Object.fromEntries(entries));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [categoriesWithSavedIt]);
+
   const categoryColumns: Column<Category>[] = [
     {
       key: 'name',
@@ -370,6 +505,40 @@ export const CategoriesList: React.FC = () => {
             ) : cat.description ? (
               <div className="text-[11px] text-muted truncate max-w-xs">{cat.description}</div>
             ) : null}
+            {(() => {
+              const itStatus = resolveCategoryTranslationStatus(cat, itHashesById[cat.id]);
+              return (
+                <span
+                  aria-label={`Italian translation: ${
+                    itStatus === 'translated'
+                      ? 'Translated'
+                      : itStatus === 'needs_update'
+                        ? 'Needs update'
+                        : itStatus === 'unverified'
+                          ? 'Unverified'
+                          : 'Not translated'
+                  }`}
+                  className={`inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-medium border ${
+                    itStatus === 'translated'
+                      ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25'
+                      : itStatus === 'needs_update'
+                        ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                        : itStatus === 'unverified'
+                          ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+                          : 'bg-zinc-500/15 text-zinc-400 border-zinc-500/25'
+                  }`}
+                >
+                  IT:{' '}
+                  {itStatus === 'translated'
+                    ? 'Translated'
+                    : itStatus === 'needs_update'
+                      ? 'Needs update'
+                      : itStatus === 'unverified'
+                        ? 'Unverified'
+                        : 'Missing'}
+                </span>
+              );
+            })()}
           </div>
         </div>
       ),
@@ -476,17 +645,28 @@ export const CategoriesList: React.FC = () => {
 
           {canManage &&
             (activeTab === 'categories' ? (
-              <Button
-                variant="primary"
-                size="md"
-                onClick={() => {
-                  resetCategoryForm();
-                  setCategoryModalOpen(true);
-                }}
-                leftIcon={<Plus className="w-4 h-4" />}
-              >
-                Add Category
-              </Button>
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="md"
+                  onClick={() => setIsBulkTranslateModalOpen(true)}
+                  leftIcon={<Languages className="w-4 h-4 text-amber-500" />}
+                >
+                  Translate All Categories
+                </Button>
+                <Button
+                  variant="primary"
+                  size="md"
+                  onClick={() => {
+                    resetCategoryForm();
+                    setCategoryModalOpen(true);
+                  }}
+                  leftIcon={<Plus className="w-4 h-4" />}
+                >
+                  Add Category
+                </Button>
+              </>
             ) : (
               <Button
                 variant="primary"
@@ -533,6 +713,40 @@ export const CategoriesList: React.FC = () => {
       {/* Categories View */}
       {activeTab === 'categories' && (
         <div className="space-y-4">
+          {failedItCategory && canManage && (
+            <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/25 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-2 text-rose-200">
+                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                <span>
+                  Category <strong>{failedItCategory.name}</strong> was saved, but Italian translation failed
+                  {failedItError ? `: ${failedItError}` : '.'}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  isLoading={retryCategoryItalianMutation.isPending}
+                  leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
+                  onClick={() => retryCategoryItalianMutation.mutate(failedItCategory)}
+                >
+                  Retry Italian Translation
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFailedItCategory(null);
+                    setFailedItError(null);
+                  }}
+                  className="p-1 text-muted hover:text-primary"
+                  aria-label="Dismiss translation error"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
           {/* Search & Filters Toolbar */}
           <div className="p-4 rounded-2xl bg-surface border border-theme shadow-xs space-y-3">
             <div className="flex flex-col lg:flex-row gap-3">
@@ -716,7 +930,7 @@ export const CategoriesList: React.FC = () => {
           {/* Responsive Category Table with Server Pagination */}
           <DataTable
             columns={categoryColumns}
-            data={categories}
+            data={categoriesWithSavedIt}
             isLoading={isCategoriesLoading}
             pagination={pagination}
             onPageChange={(nextPage) =>
@@ -931,33 +1145,16 @@ export const CategoriesList: React.FC = () => {
             />
           </FormField>
 
-          <ItalianTranslationPanel
-            resourceType="category"
-            entityId={editingCategory?.id}
-            fields={[
-              { key: 'name', label: 'Category Name' },
-              { key: 'subtitle', label: 'Subtitle' },
-              { key: 'description', label: 'Description', multiline: true },
-              { key: 'seoTitle', label: 'SEO Title' },
-              { key: 'seoDescription', label: 'SEO Description', multiline: true },
-            ]}
-            englishValues={{
-              name: catName,
-              subtitle: catSubtitle,
-              description: catDescription,
-              seoTitle: '',
-              seoDescription: '',
-            }}
-            initialItValues={(editingCategory as any)?.translationsIt || null}
-            onSaveIt={(content) => translationsApi.saveCategoryTranslationIt(editingCategory!.id, content)}
-          />
-
           <div className="flex justify-end gap-3 pt-4 border-t border-theme">
             <Button type="button" variant="outline" size="sm" onClick={() => setCategoryModalOpen(false)}>
               Cancel
             </Button>
             <Button variant="primary" size="sm" type="submit" isLoading={saveCategoryMutation.isPending}>
-              {editingCategory ? 'Update Category' : 'Create Category'}
+              {saveCategoryMutation.isPending
+                ? 'Saving & Translating...'
+                : editingCategory
+                  ? 'Update Category'
+                  : 'Create Category'}
             </Button>
           </div>
         </form>
@@ -1061,27 +1258,6 @@ export const CategoriesList: React.FC = () => {
             />
           </FormField>
 
-          <ItalianTranslationPanel
-            resourceType="category"
-            entityId={editingCategory?.id}
-            fields={[
-              { key: 'name', label: 'Category Name' },
-              { key: 'subtitle', label: 'Subtitle' },
-              { key: 'description', label: 'Description', multiline: true },
-              { key: 'seoTitle', label: 'SEO Title' },
-              { key: 'seoDescription', label: 'SEO Description', multiline: true },
-            ]}
-            englishValues={{
-              name: catName,
-              subtitle: catSubtitle,
-              description: catDescription,
-              seoTitle: '',
-              seoDescription: '',
-            }}
-            initialItValues={(editingCategory as any)?.translationsIt || null}
-            onSaveIt={(content) => translationsApi.saveCategoryTranslationIt(editingCategory!.id, content)}
-          />
-
           <div className="flex justify-end gap-3 pt-4 border-t border-theme">
             <Button type="button" variant="outline" size="sm" onClick={() => setCollectionModalOpen(false)}>
               Cancel
@@ -1113,6 +1289,21 @@ export const CategoriesList: React.FC = () => {
         message={`Permanently remove capsule "${deleteCollectionTarget?.title}"? Garments attached will have their collection reset to null.`}
         confirmText="Delete Collection"
         isLoading={deleteCollectionMutation.isPending}
+      />
+
+      <BulkCategoryTranslationModal
+        isOpen={isBulkTranslateModalOpen}
+        onClose={() => setIsBulkTranslateModalOpen(false)}
+        savedItById={savedItById}
+        onCategorySaved={(saved) => {
+          setSavedItById((prev) => ({
+            ...prev,
+            [saved.id]: {
+              translationsIt: saved.translationsIt,
+              itSourceHash: saved.itSourceHash,
+            },
+          }));
+        }}
       />
     </div>
   );

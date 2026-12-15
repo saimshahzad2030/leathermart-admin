@@ -195,6 +195,8 @@ export interface Product {
   reviews?: ProductReview[];
   seoTitle?: string;
   seoDescription?: string;
+  translationsIt?: Record<string, string | string[]> | null;
+  itSourceHash?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -213,6 +215,8 @@ export interface Category {
   seoTitle?: string;
   seoDescription?: string;
   isPublished?: boolean;
+  translationsIt?: Record<string, string> | null;
+  itSourceHash?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -386,6 +390,8 @@ export interface FooterColumn {
 }
 
 export interface FooterSettings {
+  brandDescription?: string | null;
+  infoHeading?: string | null;
   certificationLine?: string | null;
   atelierAddress?: string | null;
   instagramHandle?: string | null;
@@ -393,6 +399,15 @@ export interface FooterSettings {
   cities?: string[];
   columns: FooterColumn[];
   socialLinks?: Record<string, string> | null;
+  translations_it?: {
+    brandDescription?: string;
+    infoHeading?: string;
+    infoLinks?: Record<string, string>;
+    certificationLine?: string;
+    atelierAddress?: string;
+    copyrightText?: string;
+  } | null;
+  it_source_hash?: string | null;
 }
 
 // Global Site Settings

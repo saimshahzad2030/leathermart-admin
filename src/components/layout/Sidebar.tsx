@@ -22,6 +22,7 @@ import {
   Inbox,
   ShoppingBag,
   CreditCard,
+  Compass,
   // Boxes,
 } from 'lucide-react';
 
@@ -97,6 +98,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
     {
       title: 'Content & CMS',
       items: [
+        ...(hasRole(['super_admin', 'store_manager', 'content_editor'])
+          ? [{ label: 'Navigation Management', href: '/navigation', icon: Compass }]
+          : []),
         { label: 'Client Testimonials', href: '/testimonials', icon: MessageSquareQuote },
       ],
     },

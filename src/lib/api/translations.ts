@@ -15,7 +15,51 @@ export interface GenerateTranslationResponse {
   targetLang: 'it';
   provider: 'deepl';
   sourceHash: string;
-  translatedFields: Record<string, string>;
+  translatedFields: Record<string, any>;
+}
+
+export interface NavigationTranslationItPayload {
+  name?: string;
+  bottomCtaLabel?: string;
+  footerDepartmentLabel?: string;
+  groups?: Record<
+    string,
+    {
+      title?: string;
+      items?: Record<string, string>;
+    }
+  >;
+  featured?: {
+    title?: string;
+    description?: string;
+    ctaText?: string;
+  };
+  overwrite?: boolean;
+}
+
+export interface NavigationTranslationItResponse {
+  id: string;
+  menuKey: string;
+  translations_it: Omit<NavigationTranslationItPayload, 'overwrite'>;
+  it_source_hash: string;
+  updatedAt: string;
+}
+
+export interface FooterTranslationItPayload {
+  brandDescription?: string;
+  infoHeading?: string;
+  infoLinks?: Record<string, string>;
+  certificationLine?: string;
+  atelierAddress?: string;
+  copyrightText?: string;
+  overwrite?: boolean;
+}
+
+export interface FooterTranslationItResponse {
+  id: string;
+  translations_it: Omit<FooterTranslationItPayload, 'overwrite'>;
+  it_source_hash: string;
+  updatedAt: string;
 }
 
 export const translationsApi = {
@@ -37,10 +81,10 @@ export const translationsApi = {
 
   async saveProductTranslationIt(
     productId: string,
-    content: Record<string, string | undefined>
-  ): Promise<{ id: string; translationsIt: Record<string, string>; itSourceHash: string }> {
+    content: Record<string, string | string[] | undefined>
+  ): Promise<{ id: string; translationsIt: Record<string, string | string[]>; itSourceHash: string }> {
     const res = await apiClient.patch<
-      ApiResponse<{ id: string; translationsIt: Record<string, string>; itSourceHash: string }>
+      ApiResponse<{ id: string; translationsIt: Record<string, string | string[]>; itSourceHash: string }>
     >(`/admin/products/${productId}/translations/it`, content);
     return res.data.data;
   },
@@ -52,6 +96,27 @@ export const translationsApi = {
     const res = await apiClient.patch<
       ApiResponse<{ id: string; translationsIt: Record<string, string>; itSourceHash: string }>
     >(`/admin/categories/${categoryId}/translations/it`, content);
+    return res.data.data;
+  },
+
+  async saveNavigationTranslationIt(
+    menuId: string,
+    content: NavigationTranslationItPayload
+  ): Promise<NavigationTranslationItResponse> {
+    const res = await apiClient.patch<ApiResponse<NavigationTranslationItResponse>>(
+      `/admin/navigation/menus/${menuId}/translations/it`,
+      content
+    );
+    return res.data.data;
+  },
+
+  async saveFooterTranslationIt(
+    content: FooterTranslationItPayload
+  ): Promise<FooterTranslationItResponse> {
+    const res = await apiClient.patch<ApiResponse<FooterTranslationItResponse>>(
+      '/admin/settings/footer/translations/it',
+      content
+    );
     return res.data.data;
   },
 };

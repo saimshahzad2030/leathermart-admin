@@ -33,6 +33,7 @@ export interface LandingSectionSummary {
   sortOrder: number;
   isVisible: boolean;
   isPublished: boolean;
+  hasUnpublishedChanges?: boolean;
   version: number;
   publishedAt: string | null;
   updatedAt: string;

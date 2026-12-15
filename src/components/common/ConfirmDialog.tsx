@@ -13,6 +13,7 @@ interface ConfirmDialogProps {
   cancelText?: string;
   isDestructive?: boolean;
   isLoading?: boolean;
+  icon?: React.ReactNode;
 }
 
 export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
@@ -25,6 +26,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   cancelText = 'Cancel',
   isDestructive = true,
   isLoading = false,
+  icon,
 }) => {
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={title} maxWidth="md">
@@ -32,12 +34,14 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         <div className="flex items-start gap-3.5">
           <div
             className={`p-2.5 rounded-xl shrink-0 ${
-              isDestructive ? 'bg-rose-500/10 text-rose-500' : 'bg-amber-500/10 text-amber-500'
+              isDestructive
+                ? 'bg-rose-500/10 text-rose-500'
+                : 'bg-surface-hover text-primary border border-theme'
             }`}
           >
-            <AlertTriangle className="w-6 h-6" />
+            {icon || <AlertTriangle className="w-6 h-6" />}
           </div>
-          <p className="text-sm text-secondary leading-relaxed pt-1">{message}</p>
+          <p className="text-sm text-secondary leading-relaxed pt-1 break-words min-w-0">{message}</p>
         </div>
 
         <div className="flex items-center justify-end gap-3 pt-4 border-t border-theme mt-2">
@@ -49,6 +53,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             size="sm"
             onClick={onConfirm}
             isLoading={isLoading}
+            disabled={isLoading}
           >
             {confirmText}
           </Button>

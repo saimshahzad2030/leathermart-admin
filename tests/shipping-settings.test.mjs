@@ -165,3 +165,30 @@ test('7. Zero (0) PKR shipping cost and threshold are preserved as valid explici
   });
   assert.deepEqual(payload.pkr, { freeShippingThreshold: 0, standardShippingCost: 0 });
 });
+
+test('8. SettingsPage removes duplicate Footer, Announcement Bar, Regional Shipping, and Search Suggestion Chips while preserving PlatformBrandingTab and FooterNavigationEditor', () => {
+  const settingsSrc = fs.readFileSync(
+    path.resolve('src/pages/settings/SettingsPage.tsx'),
+    'utf8'
+  );
+  const footerTabPath = path.resolve('src/pages/settings/components/FooterSettingsTab.tsx');
+  const footerEditorSrc = fs.readFileSync(
+    path.resolve('src/components/navigation/FooterNavigationEditor.tsx'),
+    'utf8'
+  );
+
+  assert.equal(fs.existsSync(footerTabPath), false);
+  assert.equal(settingsSrc.includes('FooterSettingsTab'), false);
+  assert.equal(settingsSrc.includes('Footer & Navigation'), false);
+  assert.equal(settingsSrc.includes("activeTab === 'footer'"), false);
+  assert.equal(settingsSrc.includes('Announcement Bar'), false);
+  assert.equal(settingsSrc.includes("activeTab === 'announcement'"), false);
+  assert.equal(settingsSrc.includes('Regional Shipping'), false);
+  assert.equal(settingsSrc.includes("activeTab === 'shipping'"), false);
+  assert.equal(settingsSrc.includes('Search Suggestion Chips'), false);
+  assert.equal(settingsSrc.includes('Storefront Search Chips'), false);
+  assert.equal(settingsSrc.includes('updateSearchKeywords'), false);
+
+  assert.ok(settingsSrc.includes('PlatformBrandingTab'));
+  assert.ok(footerEditorSrc.includes('Footer Brand Description'));
+});
