@@ -202,7 +202,7 @@ export const LandingPageStudio: React.FC = () => {
       .map((sec) => ({
         queryKey: ['admin-landing-section-detail', sec.id],
         queryFn: () => landingPageApi.getSection(sec.id),
-        staleTime: 30_000,
+        staleTime: 0,
       })),
   });
 
@@ -477,6 +477,30 @@ export const LandingPageStudio: React.FC = () => {
     onSuccess: (published) => {
       if (published?.id) {
         queryClient.setQueryData(['admin-landing-section-detail', published.id], published);
+        queryClient.setQueryData<LandingSectionSummary[]>(
+          ['admin-landing-sections'],
+          (prev) =>
+            prev?.map((item) =>
+              item.id === published.id
+                ? {
+                    ...item,
+                    isPublished: true,
+                    hasUnpublishedChanges: false,
+                    version: published.version ?? item.version,
+                    publishedAt: published.publishedAt ?? item.publishedAt,
+                    translationStatus: published.translationStatus ?? item.translationStatus,
+                  }
+                : item
+            ) ?? prev
+        );
+        if (editingId === published.id) {
+          setEditorStatus({
+            isPublished: true,
+            publishedAt: published.publishedAt ?? null,
+            version: published.version ?? 1,
+            hasUnpublishedChanges: false,
+          });
+        }
       }
       toast.success('Section published');
       invalidateAll();
@@ -488,7 +512,23 @@ export const LandingPageStudio: React.FC = () => {
   const unpublishMutation = useMutation({
     mutationFn: (id: string) => landingPageApi.unpublishSection(id),
     onMutate: (id) => setUnpublishingId(id),
-    onSuccess: () => {
+    onSuccess: (unpublished) => {
+      if (unpublished?.id) {
+        queryClient.setQueryData(['admin-landing-section-detail', unpublished.id], unpublished);
+        queryClient.setQueryData<LandingSectionSummary[]>(
+          ['admin-landing-sections'],
+          (prev) =>
+            prev?.map((item) =>
+              item.id === unpublished.id
+                ? {
+                    ...item,
+                    isPublished: false,
+                    version: unpublished.version ?? item.version,
+                  }
+                : item
+            ) ?? prev
+        );
+      }
       toast.success('Section unpublished (draft preserved)');
       invalidateAll();
     },
