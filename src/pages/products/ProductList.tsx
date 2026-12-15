@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { productsApi, ProductQueryParams } from '@/lib/api/products';
@@ -14,6 +14,12 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { ManageSizesModal } from '@/components/modals/ManageSizesModal';
 import { ManageColorsModal } from '@/components/modals/ManageColorsModal';
 import { ManagePoliciesModal } from '@/components/modals/ManagePoliciesModal';
+import { ProductItalianTranslationModal } from '@/components/products/ProductItalianTranslationModal';
+import { BulkProductTranslationModal } from '@/components/products/BulkProductTranslationModal';
+import {
+  computeProductSourceHashClient,
+  resolveProductTranslationStatus,
+} from '@/lib/productTranslationHelpers';
 import { useToast } from '@/context/ToastContext';
 import { formatCurrency } from '@/lib/utils';
 import { parseApiError } from '@/lib/apiErrors';
@@ -31,6 +37,7 @@ import {
   Ruler,
   Palette,
   ShieldCheck,
+  Languages,
 } from 'lucide-react';
 
 export const ProductList: React.FC = () => {
@@ -42,14 +49,17 @@ export const ProductList: React.FC = () => {
   const [isSizesModalOpen, setIsSizesModalOpen] = useState(false);
   const [isColorsModalOpen, setIsColorsModalOpen] = useState(false);
   const [isPoliciesModalOpen, setIsPoliciesModalOpen] = useState(false);
+  const [translateProductTarget, setTranslateProductTarget] = useState<Product | null>(null);
+  const [isBulkTranslateModalOpen, setIsBulkTranslateModalOpen] = useState(false);
+  const [itHashesById, setItHashesById] = useState<Record<string, string>>({});
 
   // Query parameters state
   const [queryParams, setQueryParams] = useState<ProductQueryParams>({
     page: 1,
     limit: 12,
     status: 'all',
-      in_stock: undefined,
-      isInStock: undefined,
+    in_stock: undefined,
+    isInStock: undefined,
     category: '',
     gender: 'all',
     search: '',
@@ -77,6 +87,20 @@ export const ProductList: React.FC = () => {
     queryKey: ['admin-products', queryParams],
     queryFn: () => productsApi.listProducts(queryParams),
   });
+
+  useEffect(() => {
+    const list = productData?.products || [];
+    if (list.length === 0) return;
+    let cancelled = false;
+    Promise.all(list.map(async (p) => [p.id, await computeProductSourceHashClient(p)] as const)).then(
+      (entries) => {
+        if (!cancelled) setItHashesById(Object.fromEntries(entries));
+      }
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [productData?.products]);
 
   // Toggle publish mutation
   const togglePublishMutation = useMutation({
@@ -203,6 +227,38 @@ export const ProductList: React.FC = () => {
             <span className="font-mono text-[11px]">{item.sku}</span>
             <span>•</span>
             <span className="capitalize">{item.leatherType || 'Leather Outerwear'}</span>
+            {(() => {
+              const itStatus = resolveProductTranslationStatus(item, itHashesById[item.id]);
+              return (
+                <span
+                  aria-label={`Italian translation: ${itStatus === 'translated'
+                      ? 'Translated'
+                      : itStatus === 'needs_update'
+                        ? 'Needs update'
+                        : 'Not translated'
+                    }`}
+                  title={
+                    itStatus === 'translated'
+                      ? 'Italian translation is up to date'
+                      : itStatus === 'needs_update'
+                        ? 'Italian translation needs update (English source changed)'
+                        : 'Italian translation missing'
+                  }
+                  className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium border ${itStatus === 'translated'
+                      ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                      : itStatus === 'needs_update'
+                        ? 'bg-amber-500/10 text-amber-300 border-amber-500/25'
+                        : 'bg-zinc-500/10 text-zinc-400 border-zinc-500/20'
+                    }`}
+                >
+                  {itStatus === 'translated'
+                    ? 'IT: Translated'
+                    : itStatus === 'needs_update'
+                      ? 'IT: Needs update'
+                      : 'IT: Not translated'}
+                </span>
+              );
+            })()}
           </div>
         </div>
       ),
@@ -265,11 +321,10 @@ export const ProductList: React.FC = () => {
         const isInStock = item.isInStock !== undefined ? item.isInStock : (item.inStock !== false);
         return (
           <span
-            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold whitespace-nowrap ${
-              isInStock
+            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold whitespace-nowrap ${isInStock
                 ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20'
                 : 'bg-rose-500/10 text-rose-500 border border-rose-500/20'
-            }`}
+              }`}
           >
             {isInStock ? 'In Stock' : 'Out of Stock'}
           </span>
@@ -327,6 +382,15 @@ export const ProductList: React.FC = () => {
 
         return (
           <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setTranslateProductTarget(item)}
+              className="p-1.5 rounded-lg text-muted hover:text-amber-400 hover:bg-surface-hover cursor-pointer"
+              title="Translate to Italian"
+              aria-label={`Translate ${item.name} to Italian`}
+            >
+              <Languages className="w-4 h-4" />
+            </button>
             <button
               type="button"
               onClick={() => navigate(`/products/edit/${item.id}`)}
@@ -405,6 +469,16 @@ export const ProductList: React.FC = () => {
             leftIcon={<ShieldCheck className="w-4 h-4 text-amber-500" />}
           >
             Policies
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="md"
+            onClick={() => setIsBulkTranslateModalOpen(true)}
+            leftIcon={<Languages className="w-4 h-4 text-amber-500" />}
+          >
+            Translate All Products to Italian
           </Button>
 
           <RefreshButton
@@ -640,6 +714,16 @@ export const ProductList: React.FC = () => {
         isOpen={isPoliciesModalOpen}
         onClose={() => setIsPoliciesModalOpen(false)}
         onPoliciesUpdated={() => refetch()}
+      />
+
+      <ProductItalianTranslationModal
+        product={translateProductTarget}
+        onClose={() => setTranslateProductTarget(null)}
+      />
+
+      <BulkProductTranslationModal
+        isOpen={isBulkTranslateModalOpen}
+        onClose={() => setIsBulkTranslateModalOpen(false)}
       />
     </div>
   );

@@ -21,6 +21,8 @@ import { CommissionList } from '@/pages/commissions/CommissionList';
 import { ContactMessagesList } from '@/pages/contact-messages/ContactMessagesList';
 import { BespokeStudioOptions } from '@/pages/bespoke-studio/BespokeStudioOptions';
 import { TestimonialsList } from '@/pages/cms/TestimonialsList';
+import { LandingPageStudio } from '@/pages/cms/LandingPageStudio';
+import { NavigationManagement } from '@/pages/navigation/NavigationManagement';
 import { MediaLibrary } from '@/pages/media/MediaLibrary';
 import { OrdersList } from '@/pages/orders/OrdersList';
 import { OrderDetail } from '@/pages/orders/OrderDetail';
@@ -58,13 +60,15 @@ export const App: React.FC = () => {
                     <Route path="/commissions" element={<CommissionList />} />
                     <Route path="/bespoke-studio" element={<BespokeStudioOptions />} />
                     <Route path="/testimonials" element={<TestimonialsList />} />
+            <Route path="/landing-page" element={<LandingPageStudio />} />
                     <Route path="/media" element={<MediaLibrary />} />
                     <Route path="/settings" element={<SettingsPage />} />
                     <Route path="/profile" element={<ProfilePage />} />
 
-                    {/* Role-Gated: Inventory (Super Admin edit; Store Manager & Content Editor view-only) */}
+                    {/* Role-Gated: Inventory & Navigation CMS (Super Admin, Store Manager, Content Editor) */}
                     <Route element={<RoleRoute allowedRoles={['super_admin', 'store_manager', 'content_editor']} />}>
                       <Route path="/inventory" element={<InventoryManagement />} />
+                      <Route path="/navigation" element={<NavigationManagement />} />
                     </Route>
 
                     {/* Role-Gated: Super Admin Only */}

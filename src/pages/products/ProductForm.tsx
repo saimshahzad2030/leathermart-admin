@@ -2,6 +2,20 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { productsApi } from '@/lib/api/products';
+import { ProductItalianTranslationSection } from '@/components/products/ProductItalianTranslationSection';
+import { translationsApi } from '@/lib/api/translations';
+import {
+  ProductTranslationFormState,
+  buildProductTranslationSavePayload,
+  computeProductSourceHashClient,
+  createInitialProductTranslationDraft,
+  generateProductItalianPreview,
+  resolveProductTranslationStatus,
+} from '@/lib/productTranslationHelpers';
+import {
+  ProductSaveTranslationPhase,
+  executeProductSaveWithTranslation,
+} from '@/lib/productSaveWithTranslation';
 import { categoriesApi } from '@/lib/api/categories';
 import { sizesApi } from '@/lib/api/sizes';
 import { colorsApi } from '@/lib/api/colors';
@@ -141,6 +155,15 @@ export const ProductForm: React.FC = () => {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState('');
 
+  // Integrated Italian Translation state
+  const [itDraft, setItDraft] = useState<ProductTranslationFormState>(() =>
+    createInitialProductTranslationDraft({})
+  );
+  const [itSavePhase, setItSavePhase] = useState<ProductSaveTranslationPhase>('idle');
+  const [itSyncError, setItSyncError] = useState<string | null>(null);
+  const [failedItProduct, setFailedItProduct] = useState<Product | null>(null);
+  const [computedItHash, setComputedItHash] = useState<string>('');
+
   const clearError = (...fields: string[]) => {
     setErrors((prev) => {
       let changed = false;
@@ -216,6 +239,10 @@ export const ProductForm: React.FC = () => {
 
       setSeoTitle(existingProduct.seoTitle || '');
       setSeoDescription(existingProduct.seoDescription || '');
+      setItDraft(createInitialProductTranslationDraft(existingProduct));
+      setItSavePhase('idle');
+      setItSyncError(null);
+      setFailedItProduct(null);
 
       if (existingProduct.images?.length) setImages(normalizeProductImages(existingProduct.images));
 
@@ -272,28 +299,184 @@ export const ProductForm: React.FC = () => {
     }
   };
 
+  useEffect(() => {
+    let cancelled = false;
+    computeProductSourceHashClient({
+      name,
+      tagline,
+      description,
+      editorialQuote,
+      seoTitle,
+      seoDescription,
+      leatherType,
+      hardware,
+      lining,
+      modelInfo,
+      specifications,
+      careInstructions,
+    }).then((h) => {
+      if (!cancelled) setComputedItHash(h);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    name,
+    tagline,
+    description,
+    editorialQuote,
+    seoTitle,
+    seoDescription,
+    leatherType,
+    hardware,
+    lining,
+    modelInfo,
+    specifications,
+    careInstructions,
+  ]);
+
+  const buildEnglishSnapshotForTranslation = () => ({
+    name: name.trim(),
+    tagline: tagline.trim(),
+    description: description.trim(),
+    editorialQuote: editorialQuote.trim(),
+    seoTitle: seoTitle.trim(),
+    seoDescription: seoDescription.trim(),
+    leatherType: leatherType.trim(),
+    hardware: hardware.trim(),
+    lining: lining.trim(),
+    modelInfo: modelInfo.trim(),
+    specifications: specifications.map((s) => s.trim()).filter(Boolean),
+    careInstructions: careInstructions.map((c) => c.trim()).filter(Boolean),
+  });
+
   const createMutation = useMutation({
-    mutationFn: productsApi.createProduct,
-    onSuccess: (data) => {
-      toast.success(`Garment '${data.name}' specification created`);
+    mutationFn: (payload: Partial<Product>) =>
+      executeProductSaveWithTranslation({
+        isEdit: false,
+        previousProduct: null,
+        payload,
+        englishSnapshotForHash: buildEnglishSnapshotForTranslation(),
+        itDraft,
+        saveEnglishFn: productsApi.createProduct,
+        generatePreviewFn: translationsApi.generateItalianPreview,
+        saveItalianFn: translationsApi.saveProductTranslationIt,
+        onPhaseChange: setItSavePhase,
+      }),
+    onMutate: () => {
+      setItSyncError(null);
+      setFailedItProduct(null);
+    },
+    onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ['admin-products'] });
+      if (res.translationFailed) {
+        setFailedItProduct(res.savedProduct);
+        setItSyncError(res.translationError || 'Italian translation failed');
+        toast.error(
+          `Garment '${res.savedProduct.name}' created, but Italian translation failed. Retry below.`
+        );
+        navigate(`/products/edit/${res.savedProduct.id}`, { replace: true });
+        return;
+      }
+      toast.success(
+        res.translationSynced
+          ? `Garment '${res.savedProduct.name}' created & translated to Italian`
+          : `Garment '${res.savedProduct.name}' specification created`
+      );
       navigate('/products');
     },
     onError: (err: any) => {
+      setItSavePhase('idle');
       handleMutationError(err, 'Failed to create product');
     },
   });
 
   const updateMutation = useMutation({
-    mutationFn: (payload: Partial<Product>) => productsApi.updateProduct(id!, payload),
-    onSuccess: (data) => {
-      toast.success(`Garment '${data.name}' specification updated`);
+    mutationFn: (payload: Partial<Product>) =>
+      executeProductSaveWithTranslation({
+        isEdit: true,
+        previousProduct: existingProduct || null,
+        payload,
+        englishSnapshotForHash: buildEnglishSnapshotForTranslation(),
+        itDraft,
+        saveEnglishFn: (p) => productsApi.updateProduct(id!, p),
+        generatePreviewFn: translationsApi.generateItalianPreview,
+        saveItalianFn: translationsApi.saveProductTranslationIt,
+        onPhaseChange: setItSavePhase,
+      }),
+    onMutate: () => {
+      setItSyncError(null);
+      setFailedItProduct(null);
+    },
+    onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ['admin-products'] });
       queryClient.invalidateQueries({ queryKey: ['admin-product', id] });
+      if (res.translationFailed) {
+        setFailedItProduct(res.savedProduct);
+        setItSyncError(res.translationError || 'Italian translation failed');
+        toast.error(
+          `English changes for '${res.savedProduct.name}' were saved, but Italian translation failed. Retry below.`
+        );
+        return;
+      }
+      if (res.updatedTranslationsIt) {
+        setItDraft(
+          createInitialProductTranslationDraft({
+            translationsIt: res.updatedTranslationsIt,
+            specifications: res.savedProduct.specifications,
+            careInstructions: res.savedProduct.careInstructions,
+          })
+        );
+      }
+      toast.success(
+        res.translationSynced
+          ? `Garment '${res.savedProduct.name}' & Italian translation saved`
+          : `Garment '${res.savedProduct.name}' specification updated`
+      );
       navigate('/products');
     },
     onError: (err: any) => {
+      setItSavePhase('idle');
       handleMutationError(err, 'Failed to update product');
+    },
+  });
+
+  const retryItalianMutation = useMutation({
+    mutationFn: async () => {
+      const target = failedItProduct || existingProduct;
+      if (!target?.id) throw new Error('Product must be saved before retrying translation.');
+      setItSavePhase('translating_italian');
+      const snapshot = buildEnglishSnapshotForTranslation();
+      const preview = await generateProductItalianPreview(
+        snapshot,
+        translationsApi.generateItalianPreview
+      );
+      const nextDraft: ProductTranslationFormState = {
+        ...itDraft,
+        ...preview.translatedFields,
+        specifications: preview.translatedFields.specifications ?? itDraft.specifications,
+        careInstructions: preview.translatedFields.careInstructions ?? itDraft.careInstructions,
+      };
+      const savePayload = buildProductTranslationSavePayload(nextDraft);
+      const saved = await translationsApi.saveProductTranslationIt(target.id, savePayload);
+      return { saved, nextDraft };
+    },
+    onSuccess: ({ saved, nextDraft }) => {
+      setItDraft(nextDraft);
+      setItSavePhase('saved');
+      setItSyncError(null);
+      setFailedItProduct(null);
+      queryClient.invalidateQueries({ queryKey: ['admin-products'] });
+      if (saved.id) {
+        queryClient.invalidateQueries({ queryKey: ['admin-product', saved.id] });
+      }
+      toast.success('Italian translation saved');
+    },
+    onError: (err: any) => {
+      const msg = parseApiError(err, 'Failed to retry Italian translation').message;
+      setItSavePhase('translation_failed');
+      setItSyncError(msg);
+      toast.error(msg);
     },
   });
 
@@ -600,9 +783,14 @@ export const ProductForm: React.FC = () => {
               variant="primary"
               size="md"
               isLoading={createMutation.isPending || updateMutation.isPending}
+              disabled={createMutation.isPending || updateMutation.isPending || retryItalianMutation.isPending}
               leftIcon={<Save className="w-4 h-4" />}
             >
-              {isEdit ? 'Save Changes' : 'Publish Product'}
+              {itSavePhase === 'translating_italian'
+                ? 'Translating Italian...'
+                : isEdit
+                  ? 'Save Changes'
+                  : 'Publish Product'}
             </Button>
           </div>
         </div>
@@ -979,9 +1167,8 @@ export const ProductForm: React.FC = () => {
                             onChange={(val) => updateVariant(i, 'inStock', val)}
                           />
                           <span
-                            className={`text-xs font-semibold ${
-                              v.inStock ? 'text-emerald-500' : 'text-rose-500'
-                            }`}
+                            className={`text-xs font-semibold ${v.inStock ? 'text-emerald-500' : 'text-rose-500'
+                              }`}
                           >
                             {v.inStock ? 'In Stock' : 'Out of Stock'}
                           </span>
@@ -1443,6 +1630,35 @@ export const ProductForm: React.FC = () => {
             </div>
           </div>
         </div>
+
+        {/* <ProductItalianTranslationSection
+          isEdit={isEdit}
+          englishValues={{
+            name,
+            tagline,
+            leatherType,
+            hardware,
+            lining,
+            modelInfo,
+            description,
+            editorialQuote,
+            specifications,
+            careInstructions,
+            seoTitle,
+            seoDescription,
+          }}
+          itDraft={itDraft}
+          onChangeItDraft={setItDraft}
+          translationStatus={
+            existingProduct
+              ? resolveProductTranslationStatus(existingProduct, computedItHash || undefined)
+              : 'not_translated'
+          }
+          phase={itSavePhase}
+          errorMessage={itSyncError}
+          onRetryTranslation={() => retryItalianMutation.mutate()}
+          isRetrying={retryItalianMutation.isPending}
+        /> */}
       </form>
 
       {/* Reusable Sizing Management Modal */}
