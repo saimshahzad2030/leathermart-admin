@@ -1353,3 +1353,12 @@ test('executeLandingSaveWithTranslation auto-translates all 7 section types on c
   assert.equal(savedBulk[0].content.title, 'Storia Manuale');
   assert.equal(savedBulk[0].content.subtitle, 'Sottotitolo IT');
 });
+
+test('LandingPageStudio publishMutation updates list & detail caches immediately and uses staleTime 0', () => {
+  const studioSrc = fs.readFileSync(path.join(root, 'src/pages/cms/LandingPageStudio.tsx'), 'utf8');
+
+  assert.ok(studioSrc.includes('staleTime: 0'));
+  assert.ok(studioSrc.includes("queryClient.setQueryData<LandingSectionSummary[]>(\n          ['admin-landing-sections']"));
+  assert.ok(studioSrc.includes('hasUnpublishedChanges: false'));
+  assert.ok(studioSrc.includes('if (editingId === published.id)'));
+});
