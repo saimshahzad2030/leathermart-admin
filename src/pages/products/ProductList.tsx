@@ -232,10 +232,10 @@ export const ProductList: React.FC = () => {
               return (
                 <span
                   aria-label={`Italian translation: ${itStatus === 'translated'
-                      ? 'Translated'
-                      : itStatus === 'needs_update'
-                        ? 'Needs update'
-                        : 'Not translated'
+                    ? 'Translated'
+                    : itStatus === 'needs_update'
+                      ? 'Needs update'
+                      : 'Not translated'
                     }`}
                   title={
                     itStatus === 'translated'
@@ -245,10 +245,10 @@ export const ProductList: React.FC = () => {
                         : 'Italian translation missing'
                   }
                   className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium border ${itStatus === 'translated'
-                      ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                      : itStatus === 'needs_update'
-                        ? 'bg-amber-500/10 text-amber-300 border-amber-500/25'
-                        : 'bg-zinc-500/10 text-zinc-400 border-zinc-500/20'
+                    ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                    : itStatus === 'needs_update'
+                      ? 'bg-amber-500/10 text-amber-300 border-amber-500/25'
+                      : 'bg-zinc-500/10 text-zinc-400 border-zinc-500/20'
                     }`}
                 >
                   {itStatus === 'translated'
@@ -290,23 +290,27 @@ export const ProductList: React.FC = () => {
 
         return (
           <div className="flex flex-col space-y-0.5">
-            <span className="font-mono font-bold text-primary whitespace-nowrap">
+
+            <span className="font-mono font-bold text-primary whitespace-nowrap line-through">
               {formatCurrency(item.price, item.currency || item.resolvedPrice?.currency || 'EUR')}
             </span>
             {item.salePrice && (
-              <span className="text-[11px] font-mono text-emerald-500 line-through whitespace-nowrap">
+              <span className="text-[11px] font-mono text-emerald-500 whitespace-nowrap">
                 {formatCurrency(item.salePrice, item.currency || item.resolvedPrice?.currency || 'EUR')}
               </span>
             )}
             <div className="flex items-center gap-1 flex-wrap pt-0.5">
               {pkPrice && (
+
                 <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-surface-subtle text-muted border border-theme" title="Pakistan Price">
-                  PK: Rs. {Number(pkPrice.price).toLocaleString()}
+                  PK: Rs. {Number(pkPrice.salePrice).toLocaleString()}
                 </span>
+
               )}
+
               {itPrice && (
                 <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-surface-subtle text-muted border border-theme" title="Italy Price">
-                  IT: €{Number(itPrice.price).toLocaleString()}
+                  IT: €{Number(itPrice.salePrice).toLocaleString()}
                 </span>
               )}
             </div>
@@ -322,8 +326,8 @@ export const ProductList: React.FC = () => {
         return (
           <span
             className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold whitespace-nowrap ${isInStock
-                ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20'
-                : 'bg-rose-500/10 text-rose-500 border border-rose-500/20'
+              ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20'
+              : 'bg-rose-500/10 text-rose-500 border border-rose-500/20'
               }`}
           >
             {isInStock ? 'In Stock' : 'Out of Stock'}
